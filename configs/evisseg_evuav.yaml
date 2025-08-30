@@ -1,0 +1,67 @@
+STRUCTURE:
+  model_name: evspsegnet
+  width: 12
+  block_residual: true
+  block_reps: 2
+  use_coords: true
+  input_channel: 4
+
+DATA:
+  root: EV-UAV   # 按你本地路径改
+  whole_t: 8000
+  res: [346, 260]
+  num_classes: 2
+
+TRAIN:
+  seed: 37
+  epochs: 50
+  batch_size: 1
+  train_workers: 8
+  optim: Adam
+  lr: 0.001
+  max_events_num: 700000
+  model_save_root: log/STC++_Axialmamba+BiDirTemporalmamba_model_cu118   #log/STC++_mamba_DeformGD_model_cu118 log/STC++_mamba_model_cu118
+
+  # 对比学习（无 warmup）
+  contrast_enabled: false
+  contrast_lambda: 0.05
+  contrast_proj_dim: 64
+  contrast_temperature: 0.07
+  contrast_max_samples: 20000
+  contrast_ignore_background: false
+  contrast_detach_feature: true
+  contrast_warmup_epochs: 5
+  contrast_feature_from: up1_pre   # conv1 / up1_pre / voxel
+  contrast_loss_type: prototype
+
+  # STC
+  k: 3
+  t: 5
+  gamma: 1.8
+  stc_dir_alpha: 0.45  #0.3
+  stc_dir_beta: 2.0  #2.0
+  stc_tv2_lambda: 0.01
+  stc_dir_warmup: 5
+  stc_tv2_warmup: 5
+
+  #fa乘法
+  fa_equal_enabled: false     # 开/关
+  fa_target: 1.63e-4           # 目标 FA 工作点（与论文对齐）
+  fa_tau: 0.5                  # 概率阈值
+  fa_alpha: 10.0               # 平滑强度（越大越接近硬阈值）
+  fa_lambda: 0.1               # 惩罚权重
+
+
+
+TEST:
+  vis: false
+  eval: true
+  roc: true
+  pd_detT: 50
+  correct_thresh: 0.0001
+  save: true
+  curves_dir: results/STC++_Axialmamba+BiDirTemporalmamba_model_cu118
+  sweep_start: 0.55     # 扫阈值的起点
+  sweep_stop:  1.00     # 扫阈值的终点
+  sweep_step:  0.01     # 扫阈值的步长
+  model_path:  log/STC++_Axialmamba+BiDirTemporalmamba_model_cu118/best_iou_seed37.pt #log/STC++_mamba_DeformGD_model_cu118/best_iou_seed37.pt
