@@ -90,7 +90,6 @@ class BiDirTemporalMamba(nn.Module):
         self.proj = nn.Linear(d_model * 2, d_model)
         self.drop = nn.Dropout(dropout)
         self.res_scale = res_scale
-        self.gate = nn.Sequential(nn.Linear(d_model, d_model), nn.Sigmoid())
         for m in [self.fwd, self.bwd]:
             m.to(dtype=torch.float32)
 
@@ -103,8 +102,7 @@ class BiDirTemporalMamba(nn.Module):
             y_b = torch.flip(y_b, dims=[1])
             y = torch.cat([y_f, y_b], dim=-1)                    # [N, L, 2C]
             y = self.proj(y).to(x_in.dtype)                      # [N, L, C]
-        gate = self.gate(x)
-        upd = self.drop(y) * self.res_scale * gate               # 残差更新 + 门控
+        upd = self.drop(y) * self.res_scale                      # 残差更新
         if mask is not None:
             if mask.dim() == 2:  # [N, L]
                 mask = mask.unsqueeze(-1)
@@ -134,10 +132,6 @@ class AxialMamba3D(spconv.SparseModule):
         for m in [self.mz, self.my, self.mx]:
             m.to(dtype=torch.float32)
 
-        self.gate_z = nn.Sequential(nn.Linear(channel, channel), nn.Sigmoid())
-        self.gate_y = nn.Sequential(nn.Linear(channel, channel), nn.Sigmoid())
-        self.gate_x = nn.Sequential(nn.Linear(channel, channel), nn.Sigmoid())
-
         self.inver_layer = nn.ModuleList([
             spconv.SparseInverseConv3d(channel, channel, kernel_size=(2, 2, 4),
                                        indice_key=indice_key + str(int(maxpool_num - 1) - i),
@@ -162,8 +156,7 @@ class AxialMamba3D(spconv.SparseModule):
             x = self.norm(seq)
             with torch.cuda.amp.autocast(enabled=False):
                 y = self.mz(x.to(torch.float32))
-            gate = self.gate_z(x)
-            upd = self.drop(y).to(seq.dtype) * self.res_scale * gate
+            upd = self.drop(y).to(seq.dtype) * self.res_scale
             if mask_seq is not None:
                 upd = upd * mask_seq.to(upd.dtype)
             seq = seq_in + upd
@@ -175,8 +168,7 @@ class AxialMamba3D(spconv.SparseModule):
             x = self.norm(seq)
             with torch.cuda.amp.autocast(enabled=False):
                 y = self.my(x.to(torch.float32))
-            gate = self.gate_y(x)
-            upd = self.drop(y).to(seq.dtype) * self.res_scale * gate
+            upd = self.drop(y).to(seq.dtype) * self.res_scale
             if mask_seq is not None:
                 upd = upd * mask_seq.to(upd.dtype)
             seq = seq_in + upd
@@ -188,8 +180,7 @@ class AxialMamba3D(spconv.SparseModule):
             x = self.norm(seq)
             with torch.cuda.amp.autocast(enabled=False):
                 y = self.mx(x.to(torch.float32))
-            gate = self.gate_x(x)
-            upd = self.drop(y).to(seq.dtype) * self.res_scale * gate
+            upd = self.drop(y).to(seq.dtype) * self.res_scale
             if mask_seq is not None:
                 upd = upd * mask_seq.to(upd.dtype)
             seq = seq_in + upd
