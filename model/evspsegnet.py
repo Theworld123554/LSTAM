@@ -46,33 +46,33 @@ from mamba_ssm import Mamba
 # mamba
 
 
-class TemporalMamba1D(nn.Module):
-    """
-    稳定版 Mamba：PreNorm + FP32 计算 + 残差缩放 + Dropout
-    输入: [N_seq, L, C]  输出: [N_seq, L, C]
-    """
-
-    def __init__(self, d_model, d_state=16, expand=2, dropout=0.1, res_scale=0.5):
-        super().__init__()
-        self.norm = nn.LayerNorm(d_model)
-        self.mamba = Mamba(d_model=d_model, d_state=d_state, expand=expand)
-        self.drop = nn.Dropout(dropout)
-        self.res_scale = res_scale
-
-        # 确保 Mamba 的参数常驻 float32（混合精度更稳）
-        self.mamba.to(dtype=torch.float32)
-
-    def forward(self, x):  # x: [N, L, C]
-        x_in = x
-        x = self.norm(x)  # Pre-Norm
-
-        # 强制 FP32 计算，避免 AMP 下的 NaN
-        with torch.cuda.amp.autocast(enabled=False):
-            x32 = x.to(torch.float32)
-            y32 = self.mamba(x32)  # [N, L, C] float32
-        y = y32.to(x_in.dtype)
-        y = self.drop(y)
-        return x_in + self.res_scale * y  # 残差缩放 0.5
+# class TemporalMamba1D(nn.Module):
+#     """
+#     稳定版 Mamba：PreNorm + FP32 计算 + 残差缩放 + Dropout
+#     输入: [N_seq, L, C]  输出: [N_seq, L, C]
+#     """
+#
+#     def __init__(self, d_model, d_state=16, expand=2, dropout=0.1, res_scale=0.5):
+#     super().__init__()
+#     self.norm = nn.LayerNorm(d_model)
+#     self.mamba = Mamba(d_model=d_model, d_state=d_state, expand=expand)
+#     self.drop = nn.Dropout(dropout)
+#     self.res_scale = res_scale
+#
+#     # 确保 Mamba 的参数常驻 float32（混合精度更稳）
+#     self.mamba.to(dtype=torch.float32)
+#
+#     def forward(self, x):  # x: [N, L, C]
+#     x_in = x
+#     x = self.norm(x)  # Pre-Norm
+#
+#     # 强制 FP32 计算，避免 AMP 下的 NaN
+#     with torch.cuda.amp.autocast(enabled=False):
+#         x32 = x.to(torch.float32)
+#         y32 = self.mamba(x32)  # [N, L, C] float32
+#     y = y32.to(x_in.dtype)
+#     y = self.drop(y)
+#     return x_in + self.res_scale * y  # 残差缩放 0.5
 
 
 class BiDirTemporalMamba(nn.Module):
@@ -90,6 +90,7 @@ class BiDirTemporalMamba(nn.Module):
         self.proj = nn.Linear(d_model * 2, d_model)
         self.drop = nn.Dropout(dropout)
         self.res_scale = res_scale
+        self.gate = nn.Sequential(nn.Linear(d_model, d_model), nn.Sigmoid())
         for m in [self.fwd, self.bwd]:
             m.to(dtype=torch.float32)
 
@@ -102,8 +103,8 @@ class BiDirTemporalMamba(nn.Module):
             y_b = torch.flip(y_b, dims=[1])
             y = torch.cat([y_f, y_b], dim=-1)                    # [N, L, 2C]
             y = self.proj(y).to(x_in.dtype)                      # [N, L, C]
-
-        upd = self.drop(y) * self.res_scale                      # 残差更新
+        gate = self.gate(x)
+        upd = self.drop(y) * self.res_scale * gate               # 残差更新 + 门控
         if mask is not None:
             if mask.dim() == 2:  # [N, L]
                 mask = mask.unsqueeze(-1)
@@ -133,6 +134,10 @@ class AxialMamba3D(spconv.SparseModule):
         for m in [self.mz, self.my, self.mx]:
             m.to(dtype=torch.float32)
 
+        self.gate_z = nn.Sequential(nn.Linear(channel, channel), nn.Sigmoid())
+        self.gate_y = nn.Sequential(nn.Linear(channel, channel), nn.Sigmoid())
+        self.gate_x = nn.Sequential(nn.Linear(channel, channel), nn.Sigmoid())
+
         self.inver_layer = nn.ModuleList([
             spconv.SparseInverseConv3d(channel, channel, kernel_size=(2, 2, 4),
                                        indice_key=indice_key + str(int(maxpool_num - 1) - i),
@@ -157,7 +162,8 @@ class AxialMamba3D(spconv.SparseModule):
             x = self.norm(seq)
             with torch.cuda.amp.autocast(enabled=False):
                 y = self.mz(x.to(torch.float32))
-            upd = self.drop(y).to(seq.dtype) * self.res_scale
+            gate = self.gate_z(x)
+            upd = self.drop(y).to(seq.dtype) * self.res_scale * gate
             if mask_seq is not None:
                 upd = upd * mask_seq.to(upd.dtype)
             seq = seq_in + upd
@@ -169,7 +175,8 @@ class AxialMamba3D(spconv.SparseModule):
             x = self.norm(seq)
             with torch.cuda.amp.autocast(enabled=False):
                 y = self.my(x.to(torch.float32))
-            upd = self.drop(y).to(seq.dtype) * self.res_scale
+            gate = self.gate_y(x)
+            upd = self.drop(y).to(seq.dtype) * self.res_scale * gate
             if mask_seq is not None:
                 upd = upd * mask_seq.to(upd.dtype)
             seq = seq_in + upd
@@ -181,7 +188,8 @@ class AxialMamba3D(spconv.SparseModule):
             x = self.norm(seq)
             with torch.cuda.amp.autocast(enabled=False):
                 y = self.mx(x.to(torch.float32))
-            upd = self.drop(y).to(seq.dtype) * self.res_scale
+            gate = self.gate_x(x)
+            upd = self.drop(y).to(seq.dtype) * self.res_scale * gate
             if mask_seq is not None:
                 upd = upd * mask_seq.to(upd.dtype)
             seq = seq_in + upd
@@ -380,6 +388,7 @@ class evspsegnet(nn.Module):
         )
         self.pa2 = patch_attention(2 * width, (176, 144, 2048), indice_key='pa2')
         self.axm2 = AxialMamba3D(2 * width, (176, 144, 2048), indice_key='ax2')
+        self.fuse_gate2 = nn.Parameter(torch.zeros(2 * width))
 
         self.conv3 = spconv.SparseSequential(
 
@@ -390,6 +399,7 @@ class evspsegnet(nn.Module):
         )
         self.pa3 = patch_attention(4 * width, (88, 72, 512), indice_key='pa3')
         self.axm3 = AxialMamba3D(4 * width, (88, 72, 512), indice_key='ax3')
+        self.fuse_gate3 = nn.Parameter(torch.zeros(4 * width))
 
         self.conv4 = spconv.SparseSequential(
 
@@ -400,6 +410,7 @@ class evspsegnet(nn.Module):
         )
         self.pa4 = patch_attention(4 * width, (44, 36, 256), indice_key='pa4')
         self.axm4 = AxialMamba3D(4 * width, (44, 36, 256), indice_key='ax4')
+        self.fuse_gate4 = nn.Parameter(torch.zeros(4 * width))
 
         # decoder
         self.conv_up_t4 = SparseBasicBlock(4 * width, 4 * width, indice_key='subm4', norm_fn=norm_fn)
@@ -459,17 +470,23 @@ class evspsegnet(nn.Module):
         x_conv2 = self.conv2(x_conv1)
         y2_pa = self.pa2(x_conv2)
         y2_ax = self.axm2(x_conv2)
-        x_conv2 = y2_pa.replace_feature(y2_pa.features + y2_ax.features)
+        gate2 = torch.sigmoid(self.fuse_gate2)
+        fused2 = y2_pa.features * gate2 + y2_ax.features * (1 - gate2)
+        x_conv2 = y2_pa.replace_feature(fused2)
 
         x_conv3 = self.conv3(x_conv2)
         y3_pa = self.pa3(x_conv3)
         y3_ax = self.axm3(x_conv3)
-        x_conv3 = y3_pa.replace_feature(y3_pa.features + y3_ax.features)
+        gate3 = torch.sigmoid(self.fuse_gate3)
+        fused3 = y3_pa.features * gate3 + y3_ax.features * (1 - gate3)
+        x_conv3 = y3_pa.replace_feature(fused3)
 
         x_conv4 = self.conv4(x_conv3)
         y4_pa = self.pa4(x_conv4)
         y4_ax = self.axm4(x_conv4)
-        x_conv4 = y4_pa.replace_feature(y4_pa.features + y4_ax.features)
+        gate4 = torch.sigmoid(self.fuse_gate4)
+        fused4 = y4_pa.features * gate4 + y4_ax.features * (1 - gate4)
+        x_conv4 = y4_pa.replace_feature(fused4)
 
         x_up4 = self.UR_block_forward(x_conv4, x_conv4, self.conv_up_t4, self.conv_up_m4, self.inv_conv4)
         x_up3 = self.UR_block_forward(x_conv3, x_up4, self.conv_up_t3, self.conv_up_m3, self.inv_conv3)
