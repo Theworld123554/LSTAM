@@ -261,7 +261,8 @@ If `ffmpeg` is not on your `PATH`, pass it explicitly with `--ffmpeg /path/to/ff
 
 This codebase builds on the following open-source projects:
 
-- `HAIS` for custom sparse point/voxel operators used in `lib/hais_ops`
-- `spconv` for sparse 3D convolution and sparse tensor infrastructure
+- [`HAIS`](https://github.com/hustvl/HAIS) for custom sparse point/voxel operators used in `lib/hais_ops`
+- [`spconv`](https://github.com/traveller59/spconv) for sparse 3D convolution and sparse tensor infrastructure
 
 We thank the authors and maintainers of these projects for making their implementations publicly available.
+
