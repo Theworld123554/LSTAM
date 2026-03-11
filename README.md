@@ -2,30 +2,48 @@
 
 Official supplementary code release for the paper **"Unleashing the Spatiotemporal Potential of Event Cameras for Anti-UAV Small Object Perception"**.
 
-This repository contains the cleaned research code for:
+Event-based anti-UAV perception is difficult because UAVs often occupy very few pixels, move rapidly, and appear under severe illumination changes. Event cameras provide high temporal resolution and high dynamic range, but the resulting event stream is also semantically sparse and noisy. This repository contains the cleaned research code for our `LSTAM` framework and the `MS-SSTC` loss, which together aim to better exploit long-range temporal cues and suppress clutter-like responses in event-based small-object perception.
 
-- `LSTAM`: Long-Short Term Semantic Alternation Perception Module
-- `MLSP`: Multi-Level Sparse Perception branch
-- `STSAA`: Spatiotemporal Selective Aggregation module
-- `MS-SSTC`: Multi-Scale Separable Spatio-Temporal Consistency loss
+Our method follows two core ideas from the paper:
 
-This release focuses on the paper model and the transfer pipeline used in our experiments. Historical baseline adapters and one-off figure scripts were intentionally removed to keep the repository readable.
+- `LSTAM` partitions long event streams into consecutive time bins, strengthens multi-scale semantics within each bin, and then performs spatiotemporal modeling over the whole stream.
+- `MS-SSTC` is a time-priority, multi-scale supervision scheme that favors temporally continuous trajectories while suppressing spatially connected clutter.
+
+On `EV-UAV`, the method reports **74.59% IoU** and **77.35% Acc**. On `NeRDD`, it reaches **85.54% IoU** and **92.32% Acc**.
+
+## Method Overview
+
+### Overall pipeline
+
+`LSTAM` adopts a divide-and-conquer, unify-in-harmony strategy for event-based anti-UAV perception. Long event sequences are first split into short temporal bins to stabilize sparse event representations, and then integrated again through spatiotemporal modeling to capture motion continuity and long-range dynamics.
 
 <p align="center">
-  <img src="imgs/result.png" width="100%" alt="Qualitative results"/>
+  <img src="imgs/LSTAM.png" width="92%" alt="Overall LSTAM framework"/>
 </p>
+
+### Multi-Level Sparse Perception (MLSP)
+
+`MLSP` enhances multi-scale semantic representations inside each temporal bin. This stage is designed to mitigate the sparsity and discreteness of event data before the long-range temporal modeling stage.
 
 <p align="center">
-  <img src="imgs/LSTAM.png" width="32%" alt="LSTAM"/>
-  <img src="imgs/MLSP.png" width="32%" alt="MLSP"/>
-  <img src="imgs/ms-sstc.png" width="32%" alt="MS-SSTC"/>
+  <img src="imgs/MLSP.png" width="82%" alt="MLSP module"/>
 </p>
 
-## Highlights
+### Multi-Scale Separable Spatio-Temporal Consistency (MS-SSTC)
 
-- Event-based anti-UAV small-object perception on the `EV-UAV` benchmark.
-- Transfer experiments on `NeRDD` using offline event clips on the EV-UAV grid.
-- A cleaned training/evaluation pipeline centered on `LSTAM + MS-SSTC`.
+`MS-SSTC` decouples temporal continuity from spatial connectivity. The loss gives higher supervision weight to trajectory-like events that remain temporally consistent, while reducing the influence of clutter that is only spatially connected.
+
+<p align="center">
+  <img src="imgs/ms-sstc.png" width="82%" alt="MS-SSTC loss"/>
+</p>
+
+### Qualitative results
+
+The figure below shows representative results on event-based small-object perception benchmarks. The goal of this release is to provide the cleaned code path used for these experiments rather than preserve every historical branch or temporary script.
+
+<p align="center">
+  <img src="imgs/result.png" width="96%" alt="Qualitative results"/>
+</p>
 
 ## Repository Layout
 
@@ -43,13 +61,12 @@ LSTAM/
 |-- test.py                       Evaluate LSTAM on EV-UAV
 |-- train_nerdd.py                Train LSTAM on NeRDD offline clips
 |-- test_nerdd.py                 Evaluate LSTAM on NeRDD offline clips
-|-- profile_model.py              Optional model profiling utility
 |-- requirements.txt              Environment snapshot used in our runs
 ```
 
 ## Environment
 
-The environment used in our runs was built and verified on Linux with NVIDIA GPUs.
+The environment below matches the stack used in our Linux GPU runs.
 
 Validated stack:
 
@@ -74,10 +91,7 @@ pip install --extra-index-url https://download.pytorch.org/whl/cu118 \
 pip install \
   spconv-cu118==2.3.8 cumm-cu118==0.7.11 ccimport==0.4.4 pccm==0.4.16 pybind11==3.0.0 \
   numpy==2.2.6 scipy==1.15.3 einops==0.8.1 transformers==4.55.0 ninja==1.11.1.4 packaging==25.0 \
-  mlflow tqdm pyyaml pillow opencv-python
-
-pip install causal-conv1d==1.4.0
-pip install mamba-ssm==2.2.2
+  mlflow tqdm pyyaml pillow opencv-python causal-conv1d==1.4.0 mamba-ssm==2.2.2
 
 cd lib/hais_ops
 python setup.py build_ext develop
@@ -87,26 +101,26 @@ cd ../..
 Quick sanity check:
 
 ```bash
-python -c "import torch, spconv, mlflow, yaml, cv2; import causal_conv1d_cuda; import mamba_ssm; print(torch.__version__)"
+python -c "import torch, spconv, mlflow, yaml, cv2; import mamba_ssm; print(torch.__version__)"
 ```
 
 Notes:
 
-- `requirements.txt` records the environment snapshot we used. It is a version reference, not a substitute for the installation order above.
-- In our internal environment we used prebuilt Linux `cp310` wheels for `causal-conv1d` and `mamba-ssm` compiled against `torch 2.3 + cu118`. These large binaries are not tracked in this Git branch.
-- The custom ops under `lib/hais_ops` must be compiled after the PyTorch and CUDA stack is ready.
+- `requirements.txt` is kept as an environment reference rather than a strict one-command installer.
+- Build `lib/hais_ops` only after the PyTorch and CUDA stack is ready.
+- If your platform cannot install `mamba-ssm` or `causal-conv1d` directly from PyPI, use a compatible prebuilt wheel for your Python, CUDA, and PyTorch versions.
 
 ## Data Preparation
 
 We do not redistribute the raw datasets in this repository.
 
-### 1. EV-UAV
+### EV-UAV
 
 Official EV-UAV dataset/repository:
 
 - https://github.com/ChenYichen9527/Ev-UAV
 
-The EV-UAV loader expects:
+Expected layout:
 
 ```text
 LSTAM/
@@ -116,20 +130,20 @@ LSTAM/
 |   `-- test/*.npz
 ```
 
-If you keep this layout, the default `configs/evuav.yaml` works without modification because it uses:
+The default `configs/evuav.yaml` uses:
 
 ```yaml
 DATA:
   root: EV-UAV
 ```
 
-### 2. NeRDD
+### NeRDD
 
 Official NeRDD dataset page:
 
 - https://github.com/MagriniGabriele/NeRDD
 
-The NeRDD repository links the raw dataset download in its README. Place the raw data and split files as:
+Place the raw NeRDD data and split files as:
 
 ```text
 LSTAM/
@@ -165,7 +179,7 @@ LSTAM/
 |       `-- test/*.npz
 ```
 
-If you follow this layout, the default `configs/nerdd.yaml` also works without modification because it uses:
+The default `configs/nerdd.yaml` uses:
 
 ```yaml
 DATA:
@@ -191,7 +205,7 @@ python test.py --config configs/evuav.yaml
 Outputs:
 
 - checkpoints: `log/LSTAM/`
-- evaluation curves and triplets: `results/LSTAM/`
+- evaluation results: `results/LSTAM/`
 
 ### NeRDD transfer
 
@@ -210,21 +224,13 @@ python test_nerdd.py --config configs/nerdd.yaml
 Outputs:
 
 - checkpoints: `log/LSTAM_NeRDD/`
-- evaluation curves and visualizations: `results/LSTAM_NeRDD/`
+- evaluation results: `results/LSTAM_NeRDD/`
 
 ## Tools
 
-### NeRDD offline conversion
+### `tools/convert_all_npz_seamless_bg_midpoint.py`
 
-`tools/convert_all_npz_seamless_bg_midpoint.py`
-
-Purpose:
-
-- converts raw NeRDD event streams into offline `npz` clips
-- uses midpoint interval assignment for bbox supervision
-- writes `train/val/test` clip folders under the target output root
-
-Example:
+Converts raw NeRDD event streams into offline `npz` clips with midpoint-based supervision assignment.
 
 ```bash
 python tools/convert_all_npz_seamless_bg_midpoint.py \
@@ -234,17 +240,9 @@ python tools/convert_all_npz_seamless_bg_midpoint.py \
   --max_events 700000
 ```
 
-### NeRDD full-sequence prediction video
+### `tools/vis_pred_gt_fullseq_mp4.py`
 
-`tools/vis_pred_gt_fullseq_mp4.py`
-
-Purpose:
-
-- runs LSTAM on a raw NeRDD sequence clip-by-clip
-- renders prediction/ground-truth overlays over the full sequence
-- exports an `mp4` for qualitative analysis
-
-Example:
+Runs LSTAM on a raw NeRDD sequence and exports full-sequence prediction/ground-truth visualization videos.
 
 ```bash
 python tools/vis_pred_gt_fullseq_mp4.py \
@@ -258,12 +256,6 @@ python tools/vis_pred_gt_fullseq_mp4.py \
 ```
 
 If `ffmpeg` is not on your `PATH`, pass it explicitly with `--ffmpeg /path/to/ffmpeg`.
-
-## Notes
-
-- `test.py` evaluates EV-UAV using the fixed threshold `eval_tau` and also exports threshold sweeps.
-- `test_nerdd.py` evaluates NeRDD offline clips and supports qualitative visualization through `utils/vis_nerdd.py`.
-- This cleaned release focuses on the paper model (`LSTAM`) rather than preserving every historical baseline entry point.
 
 ## Acknowledgement
 
