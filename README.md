@@ -1,299 +1,267 @@
+﻿# LSTAM
 
+Official supplementary code release for the paper **"Unleashing the Spatiotemporal Potential of Event Cameras for Anti-UAV Small Object Perception"**.
 
-# 🚁 Event-based Tiny Object Detection: A Benchmark Dataset and Baseline
+Event-based anti-UAV perception is difficult because UAVs often occupy very few pixels, move rapidly, and appear under severe illumination changes. Event cameras provide high temporal resolution and high dynamic range, but the resulting event stream is also semantically sparse and noisy. This repository contains the cleaned research code for our `LSTAM` framework and the `MS-SSTC` loss, which together aim to better exploit long-range temporal cues and suppress clutter-like responses in event-based small-object perception.
 
+Our method follows two core ideas from the paper:
+
+- `LSTAM` partitions long event streams into consecutive time bins, strengthens multi-scale semantics within each bin, and then performs spatiotemporal modeling over the whole stream.
+- `MS-SSTC` is a time-priority, multi-scale supervision scheme that favors temporally continuous trajectories while suppressing spatially connected clutter.
+
+On `EV-UAV`, the method reports **74.59% IoU** and **77.35% Acc**. On `NeRDD`, it reaches **85.54% IoU** and **92.32% Acc**.
+
+## Method Overview
+
+### Overall pipeline
+
+`LSTAM` adopts a divide-and-conquer, unify-in-harmony strategy for event-based anti-UAV perception. Long event sequences are first split into short temporal bins to stabilize sparse event representations, and then integrated again through spatiotemporal modeling to capture motion continuity and long-range dynamics.
 
 <p align="center">
-<img src="imgs\logo.png"  width='800' />
- </a>
+  <img src="imgs/LSTAM.png" width="92%" alt="Overall LSTAM framework"/>
 </p>
-The official implementation of "Event-based Tiny Object Detection: A Benchmark Dataset and Baseline" (ICCV 2025) [Paper](https://arxiv.org/abs/2506.23575)
 
-## 🌟 Abstract
+### Multi-Level Sparse Perception (MLSP)
 
-Small object detection (SOD) in anti-UAV  task is a challenging problem due to the small size of UAVs and complex backgrounds. Traditional frame-based cameras struggle to detect small objects in complex environments due to their low frame rates, limited dynamic range, and data redundancy. Event cameras, with microsecond temporal resolution and high dynamic range, provide a more effective solution for SOD. However, existing event-based object detection datasets  are limited in scale, feature large targets size, and lack diverse backgrounds, making them unsuitable for SOD benchmarks. In this paper, we introduce a Event-based Small object detection (EVSOD) dataset (namely **EV-UAV**), the first large-scale, highly diverse benchmark for anti-UAV tasks. It includes 147 sequences with over **2.3 million event-level annotations,** featuring **extremely small targets** (averaging 6.8 × 5.4 pixels) and **diverse scenarios** such as urban clutter and extreme lighting conditions. Furthermore, based on the observation that small moving targets form continuous curves in spatiotemporal event point clouds, we propose Event based Sparse Segmentation Network (EV-SpSegNet), a novel baseline for event segmentation in point cloud space, along with a Spatiotemporal Correlation (STC) loss that leverages motion continuity to guide the network in retaining target events. Extensive experiments on the EV-UAV dataset demonstrate the superiority of our method and provide a benchmark for future research in EVSOD.
+`MLSP` enhances multi-scale semantic representations inside each temporal bin. This stage is designed to mitigate the sparsity and discreteness of event data before the long-range temporal modeling stage.
 
----
-
-## 📊EV-UAV dataset
-- ### Comparison between event camera and RGB camera
 <p align="center">
-<img src="imgs\left_top.jpg"  width='500' />
- </a>
+  <img src="imgs/MLSP.png" width="82%" alt="MLSP module"/>
 </p>
-The RGB camera can only capture the objects under normal light, while the event camera  can capture objects under various extreme lighting conditions. And the event camera can capture the continuous motion  trajectory of the small object (shown as the red curve).
 
-- ### Comparison between EV-UAV and other event-based object detection datasets
+### Multi-Scale Separable Spatio-Temporal Consistency (MS-SSTC)
 
+`MS-SSTC` decouples temporal continuity from spatial connectivity. The loss gives higher supervision weight to trajectory-like events that remain temporally consistent, while reducing the influence of clutter that is only spatially connected.
 
-<table class="tg"><thead>
-  <tr>
-    <th class="tg-c3ow" rowspan="2">Dataset</th>
-    <th class="tg-c3ow" rowspan="2">#AGV.UAV scale</th>
-    <th class="tg-c3ow" rowspan="2">Label Type</th>
-    <th class="tg-c3ow" rowspan="2">UAV Sequence Ratio</th>
-    <th class="tg-c3ow" rowspan="2">UAV centric</th>
-    <th class="tg-c3ow" colspan="3">Lighting conditions</th>
-    <th class="tg-0pky" colspan="2">Object</th>
-    <th class="tg-0pky" rowspan="2">Year</th>
-  </tr>
-  <tr>
-    <th class="tg-0pky">BL</th>
-    <th class="tg-0pky">NL</th>
-    <th class="tg-0pky">LL</th>
-    <th class="tg-0pky">MS</th>
-    <th class="tg-0pky">MT</th>
-  </tr></thead>
-<tbody>
-  <tr>
-    <td class="tg-0pky"><a href="https://github.com/wangxiao5791509/VisEvent_SOT_Benchmark">VisEvent</a></td>
-    <td class="tg-0pky">84×66 pixels</td>
-    <td class="tg-0pky">BBox</td>
-    <td class="tg-0pky">15.97</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">2023</td>
-  </tr>
-  <tr>
-    <td class="tg-0pky"><a href="https://github.com/Event-AHU/EventVOT_Benchmark">EventVOT</a></td>
-    <td class="tg-0pky">129×100 pixels</td>
-    <td class="tg-0pky">BBox</td>
-    <td class="tg-0pky">8.41</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">2024</td>
-  </tr>
-  <tr>
-    <td class="tg-0pky"><a href="https://github.com/Event-AHU/OpenEvDET">EvDET200K</a></td>
-    <td class="tg-0pky">68×45 pixels</td>
-    <td class="tg-0pky">BBox</td>
-    <td class="tg-0pky">3.57</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">2024</td>
-  </tr>
-  <tr>
-    <td class="tg-0pky"><a href="https://zenodo.org/records/10281437">F-UAV-D</a></td>
-    <td class="tg-0pky">-</td>
-    <td class="tg-0pky">BBox</td>
-    <td class="tg-0pky">100</td>
-    <td class="tg-0pky"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">2024</td>
-  </tr>
-  <tr>
-    <td class="tg-0pky"><a href="https://github.com/MagriniGabriele/NeRDD">NeRDD</a></td>
-    <td class="tg-0pky">55×31 pixels</td>
-    <td class="tg-0pky">BBox</td>
-    <td class="tg-0pky">100</td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-0pky">×</td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">2024</td>
-  </tr>
-  <tr>
-    <td class="tg-0pky">EV-UAV</td>
-    <td class="tg-0pky">6.8×5.4 pixels</td>
-    <td class="tg-0pky">Seg</td>
-    <td class="tg-0pky">100</td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-lqch"><span style="color:#FE0000">√</span></td>
-    <td class="tg-0pky">2025</td>
-  </tr>
-</tbody></table>
-Currently, event-based object detection datasets  primarily focus on autonomous driving and general object detection.  There is limited attention given to  datasets that are  exclusively designed for UAV detection. We provide a comprehensive summary of existing datasets, highlighting the scarcity of event-based datasets for UAV object detection.
-
-- ### Benchmark Features and Statistics
-<img src="imgs\datasets.jpg" style="zoom: 25%;" />
-
-EV-UAV contains 147 event sequences with **event-level annotations**, covering **challenging scenarios** like high-brightness and low-light conditions, with **targets** **averaging 1/50 the size in existing datasets**.
-
----
-
-## 📂 Structure of EV-UAV
-
-The file structure of the dataset is as follows:
-```
-EV-UAV/
-├── test/          
-│   ├── test_000.npz    
-│   ├── test_001.npz
-│   ├──.....
-├── train          
-├── val          
-
-```
-
----
-
-## 📝 Data Format
-
-Event data is stored in `.npz` format, it contains three files (i.e., 'evs_norm', 'ev_loc' and 'ev').
-
-**'ev'** is the raw event data.
-
-- **x, y:** Pixel coordinates of the event.
-- **timestamp:** Time of event occurrence (microseconds).
-- **polarity:** Polarity of brightness change (+1 or -1).
-- **label:** Indicates if it's the target (0 or 1).
-- **id:** Identity of the target .
-
-Example:
-
-```
-x    y   timestamp  polarity label id
-100 200  1            1        0    0 
-128 258  4000        -1        1    5
-```
-
-
-
-**'evs_norm'**  is the normalized event data.
-
-Example:
-```
-x        y   timestamp  polarity label id
-0.289 0.769  0            1        0    0 
-0.369 0.992  0.5         -1        1    5
-```
-
-
-
-**'ev_loc'** is the coordinate of the event in point cloud space.
-
-Example:
-```
-x    y   timestamp  
-100 200  1           
-128 258  4000      
-```
-
-
-
-
-## ⬇️ Dataset
-
-The  EV-UAV dataset can be download from  [Baidu Netdisk](https://pan.baidu.com/s/15pAlu3KP1uXych-c3SC5qA?pwd=sbr2). Extracted code: sbr2 
-
----
-
-# :triangular_flag_on_post:Baseline
-
-Leveraging the spatiotemporal correlation characteristics of moving targets in event data, we propose EV-SpSegNet, a direct segmentation network for sparse event point clouds, and design a spatiotemporal correlation loss function that optimizes target event extraction by evaluating local spatiotemporal consistency.
-
-### Event based Sparse Segmentation Network
-
-
-Event based Sparse Segmentation Network (EV-SpSegNet) employs a U-shaped encoder-decoder architecture, integrating three key components: the GDSCA module (Grouped Dilated Sparse Convolution) for multi-scale temporal feature extraction, the Sp-SE module for feature fusion, and the Patch Attention block for voxel downsampling and global context modeling.
-
-<img src="imgs\framework.png" width='900' />
-
-
-
-- ### STCLOSS
-
-
-We introduce a spatiotemporal correlation loss that encourages the network to retain more events with high spatiotemporal correlation while discarding more isolated noise.
 <p align="center">
-<img src="imgs\stcloss1.png"  width='300' />
- </a>
+  <img src="imgs/ms-sstc.png" width="82%" alt="MS-SSTC loss"/>
 </p>
+
+### Qualitative results
+
+The figure below shows representative results on event-based small-object perception benchmarks. The goal of this release is to provide the cleaned code path used for these experiments rather than preserve every historical branch or temporary script.
+
 <p align="center">
-<img src="imgs\stcloss2.png"  width='300' />
- </a>
+  <img src="imgs/result.png" width="96%" alt="Qualitative results"/>
 </p>
 
-# 🚀Installation
+## Repository Layout
 
-1) Create a new conda environment
-
+```text
+LSTAM/
+|-- configs/                      Experiment configs
+|-- dataset/                      EV-UAV and NeRDD dataset loaders
+|-- imgs/                         Figures used in this release
+|-- lib/hais_ops/                 Custom CUDA/C++ ops
+|-- model/                        LSTAM, STSAA, MLSP, and shared blocks
+|-- tools/                        NeRDD preprocessing and video visualization tools
+|-- utils/                        Evaluation, visualization, and loss code
+|-- vis/                          Visualization outputs
+|-- train.py                      Train LSTAM on EV-UAV
+|-- test.py                       Evaluate LSTAM on EV-UAV
+|-- train_nerdd.py                Train LSTAM on NeRDD offline clips
+|-- test_nerdd.py                 Evaluate LSTAM on NeRDD offline clips
+|-- requirements.txt              Environment snapshot used in our runs
 ```
-conda create -n evuav python=3.8
-conda activate evuav
-```
 
-2) Install dependencies
+## Environment
 
-```
-conda install pytorch==1.9.1 torchvision==0.10.1 torchaudio==0.9.1 cudatoolkit=11.3 -c pytorch -c conda-forge
-```
+The environment below matches the stack used in our Linux GPU runs.
 
-3) Install  [spconv](https://github.com/traveller59/spconv)
+Validated stack:
 
-4) Compile the external C++ and CUDA ops.
+- Python `3.10`
+- PyTorch `2.3.0+cu118`
+- torchvision `0.18.0+cu118`
+- torchaudio `2.3.0+cu118`
+- spconv `2.3.8`
+- mamba-ssm `2.2.2`
+- causal-conv1d `1.4.0`
 
-```
-cd ev-spsegnet/lib/hais_ops
-export CPLUS_INCLUDE_PATH={conda_env_path}/hais/include:$CPLUS_INCLUDE_PATH
+Recommended setup:
+
+```bash
+conda create -n lstam python=3.10 -y
+conda activate lstam
+python -m pip install --upgrade pip
+
+pip install --extra-index-url https://download.pytorch.org/whl/cu118 \
+  torch==2.3.0+cu118 torchvision==0.18.0+cu118 torchaudio==2.3.0+cu118 triton==2.3.0
+
+pip install \
+  spconv-cu118==2.3.8 cumm-cu118==0.7.11 ccimport==0.4.4 pccm==0.4.16 pybind11==3.0.0 \
+  numpy==2.2.6 scipy==1.15.3 einops==0.8.1 transformers==4.55.0 ninja==1.11.1.4 packaging==25.0 \
+  mlflow tqdm pyyaml pillow opencv-python causal-conv1d==1.4.0 mamba-ssm==2.2.2
+
+cd lib/hais_ops
 python setup.py build_ext develop
+cd ../..
 ```
 
-## 🎯Running code
+Quick sanity check:
 
-**1) Configuration file**: change the dataset root and the model save root by yourself
-
-```python
-cd configs/evisseg_evuav.yaml
+```bash
+python -c "import torch, spconv, mlflow, yaml, cv2; import mamba_ssm; print(torch.__version__)"
 ```
 
-**2) Training**
+Notes:
 
-```python
-train.py
+- `requirements.txt` is kept as an environment reference rather than a strict one-command installer.
+- Build `lib/hais_ops` only after the PyTorch and CUDA stack is ready.
+- If your platform cannot install `mamba-ssm` or `causal-conv1d` directly from PyPI, use a compatible prebuilt wheel for your Python, CUDA, and PyTorch versions.
+
+## Data Preparation
+
+We do not redistribute the raw datasets in this repository.
+
+### EV-UAV
+
+Official EV-UAV dataset/repository:
+
+- https://github.com/ChenYichen9527/Ev-UAV
+
+Expected layout:
+
+```text
+LSTAM/
+|-- EV-UAV/
+|   |-- train/*.npz
+|   |-- val/*.npz
+|   `-- test/*.npz
 ```
 
-**3) Testing**
+The default `configs/evuav.yaml` uses:
 
-```python
-test.py
+```yaml
+DATA:
+  root: EV-UAV
 ```
-**4) Pre_trained weights**
 
-The pre_trained weights can be download  [here](https://pan.baidu.com/s/1e6a_Ool5WZ3cBMPvoJvWbg?pwd=ztp4). Extracted code:ztp4
+### NeRDD
 
+Official NeRDD dataset page:
 
----
+- https://github.com/MagriniGabriele/NeRDD
 
-## Citation
+Place the raw NeRDD data and split files as:
 
-If you use this work in your research, please cite it:
-
-```bibtex
-@misc{chen2025eventbasedtinyobjectdetection,
-      title={Event-based Tiny Object Detection: A Benchmark Dataset and Baseline}, 
-      author={Nuo Chen and Chao Xiao and Yimian Dai and Shiman He and Miao Li and Wei An},
-      year={2025},
-      eprint={2506.23575},
-      archivePrefix={arXiv},
-      primaryClass={cs.CV},
-      url={https://arxiv.org/abs/2506.23575}, 
-}
+```text
+LSTAM/
+|-- NeRDD/
+|   |-- DATA/
+|   |   `-- Archive_*/... raw event files and ev_rgb_coordinates.txt
+|   |-- train.txt
+|   |-- val.txt
+|   `-- test.txt
 ```
----
+
+Then generate offline clips for this project with:
+
+```bash
+python tools/convert_all_npz_seamless_bg_midpoint.py \
+  --data_root ./NeRDD/DATA \
+  --splits_root ./NeRDD \
+  --out_root ./NeRDD/LSTAM
+```
+
+After conversion, the expected layout becomes:
+
+```text
+LSTAM/
+|-- NeRDD/
+|   |-- DATA/
+|   |-- train.txt
+|   |-- val.txt
+|   |-- test.txt
+|   `-- LSTAM/
+|       |-- train/*.npz
+|       |-- val/*.npz
+|       `-- test/*.npz
+```
+
+The default `configs/nerdd.yaml` uses:
+
+```yaml
+DATA:
+  root: NeRDD/LSTAM
+```
+
+## Running Experiments
+
+### EV-UAV
+
+Train on EV-UAV:
+
+```bash
+python train.py --config configs/evuav.yaml
+```
+
+Evaluate on EV-UAV:
+
+```bash
+python test.py --config configs/evuav.yaml
+```
+
+Outputs:
+
+- checkpoints: `log/LSTAM/`
+- evaluation results: `results/LSTAM/`
+
+### NeRDD transfer
+
+Train on NeRDD offline clips:
+
+```bash
+python train_nerdd.py --config configs/nerdd.yaml
+```
+
+Evaluate on NeRDD offline clips:
+
+```bash
+python test_nerdd.py --config configs/nerdd.yaml
+```
+
+Outputs:
+
+- checkpoints: `log/LSTAM_NeRDD/`
+- evaluation results: `results/LSTAM_NeRDD/`
+
+## Tools
+
+### `tools/convert_all_npz_seamless_bg_midpoint.py`
+
+Converts raw NeRDD event streams into offline `npz` clips with midpoint-based supervision assignment.
+
+```bash
+python tools/convert_all_npz_seamless_bg_midpoint.py \
+  --data_root ./NeRDD/DATA \
+  --splits_root ./NeRDD \
+  --out_root ./NeRDD/LSTAM \
+  --max_events 700000
+```
+
+### `tools/vis_pred_gt_fullseq_mp4.py`
+
+Runs LSTAM on a raw NeRDD sequence and exports full-sequence prediction/ground-truth visualization videos.
+
+```bash
+python tools/vis_pred_gt_fullseq_mp4.py \
+  --config ./configs/nerdd.yaml \
+  --data_root ./NeRDD/DATA \
+  --archive Archive_23 \
+  --seq 12 \
+  --t1 96.0 \
+  --model_path ./log/LSTAM_NeRDD/best_iou_seed37.pt \
+  --out_dir ./vis/NeRDD_event_pred_bbox_mp4_fullseq
+```
+
+If `ffmpeg` is not on your `PATH`, pass it explicitly with `--ffmpeg /path/to/ffmpeg`.
+
 ## Acknowledgement
 
-The code is based on [HAIS](https://github.com/hustvl/HAIS) and [spconv](https://github.com/traveller59/spconv). 
+This codebase builds on the following open-source projects:
 
+- `HAIS` for custom sparse point/voxel operators used in `lib/hais_ops`
+- `spconv` for sparse 3D convolution and sparse tensor infrastructure
+
+We thank the authors and maintainers of these projects for making their implementations publicly available.

@@ -1,0 +1,15 @@
+__pycache__/
+*.py[cod]
+
+vis/
+wheels/
+
+EV-UAV/
+NeRDD/DATA/
+NeRDD/LSTAM/
+
+log/
+results/
+
+.DS_Store
+Thumbs.db

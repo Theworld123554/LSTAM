@@ -4,10 +4,30 @@ import torch.nn as nn
 import spconv.pytorch as spconv
 from spconv.pytorch import  SparseModule
 from torch.autograd import Function
+from torch.utils.checkpoint import checkpoint
 
 import functools
 from collections import OrderedDict
 from lib.hais_ops import HAIS_OP
+
+
+def checkpoint_sparse_module(module, x):
+    """Apply gradient checkpointing to a sparse convolution module.
+
+    Args:
+        module: Module taking and returning ``spconv.SparseConvTensor``.
+        x (spconv.SparseConvTensor): Input tensor to ``module``.
+
+    Returns:
+        spconv.SparseConvTensor with checkpointed computation.
+    """
+
+    def forward(features):
+        # Rebuild the sparse tensor with detached features for checkpointing
+        return module(x.replace_feature(features)).features
+
+    new_features = checkpoint(forward, x.features)
+    return x.replace_feature(new_features)
 
 
 class BaseModel(nn.Module):
@@ -84,7 +104,19 @@ class GDConv(SparseModule):
 
 
 class GDBlock(SparseModule):
-    def __init__(self, in_channels, out_channels,kernel_size, stride, norm_fn, dilations=[1,2,3,4],indice_key=None,bias=False,ad_channels=16):
+    def __init__(
+        self,
+        in_channels,
+        out_channels,
+        kernel_size,
+        stride,
+        norm_fn,
+        dilations=[1, 2, 3, 4],
+        indice_key=None,
+        bias=False,
+        ad_channels=16,
+        use_gd_conv=True,
+    ):
         """
 
         :rtype: object
@@ -99,16 +131,32 @@ class GDBlock(SparseModule):
             nn.ReLU(),
         )
 
-        self.gdconv=spconv.SparseSequential(
-            GDConv(out_channels+add_channel,norm_fn, stride, dilations=dilations,indice_key=indice_key),
+        # Separate convolution from normalization and activation for gradient checkpointing
+        if use_gd_conv:
+            core_conv = GDConv(out_channels + add_channel, norm_fn, stride, dilations=dilations, indice_key=indice_key)
+        else:
+            # Ablation path: replace multi-dilation GDConv with a vanilla 3x3 sparse conv.
+            core_conv = spconv.SubMConv3d(
+                out_channels + add_channel,
+                out_channels + add_channel,
+                kernel_size=3,
+                stride=stride,
+                padding=1,
+                bias=False,
+                indice_key=indice_key,
+            )
+        self.gdconv_conv = spconv.SparseSequential(core_conv)
+        self.gdconv_bn_relu = spconv.SparseSequential(
             norm_fn(out_channels+add_channel),
             nn.ReLU(),
         )
 
         self.se = SEModule(out_channels+add_channel,reduction=2)
 
-        self.conv3=spconv.SparseSequential(
+        self.conv3_conv = spconv.SparseSequential(
             spconv.SubMConv3d(out_channels+add_channel, out_channels, kernel_size=1, padding=1, bias=False),
+        )
+        self.conv3_bn = spconv.SparseSequential(
             norm_fn(out_channels),
         )
 
@@ -119,9 +167,12 @@ class GDBlock(SparseModule):
         identity = spconv.SparseConvTensor(input.features, input.indices, input.spatial_shape, input.batch_size)
         identity = self.shortcut(identity)
         x = self.pwconv(input)
-        x = self.gdconv(x)
+        # Apply checkpointing only on pure convolution layers
+        x = checkpoint_sparse_module(self.gdconv_conv, x)
+        x = self.gdconv_bn_relu(x)
         x = self.se(x)
-        x = self.conv3(x)
+        x = checkpoint_sparse_module(self.conv3_conv, x)
+        x = self.conv3_bn(x)
 
         x = x.replace_feature(x.features+identity.features)
         x = self.act(x)

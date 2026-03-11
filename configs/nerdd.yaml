@@ -1,0 +1,72 @@
+﻿STRUCTURE:
+  model_name: LSTAM
+  width: 8
+  use_coords: true
+  input_channel: 4
+
+  MLSP_ENCODER_ENABLE: true
+  MLSP_ENCODER_STAGES: [3, 4]
+  MLSP_ENCODER_TEMPORAL_ENABLE: true
+  MLSP_ENCODER_AXIAL_ENABLE: true
+
+  MLSP_DECODER_ENABLE: true
+  MLSP_DECODER_STAGES: [3, 4]
+  MLSP_DECODER_TEMPORAL_ENABLE: true
+  MLSP_DECODER_AXIAL_ENABLE: true
+
+  STSAA_ENABLE: true
+  STSAA_LONG_ENABLE: true
+  STSAA_SHORT_ENABLE: true
+  STSAA_STAGES: [3]
+  STSAA_MAMBA_CHECKPOINT: false
+  STSAA_MAMBA_SHARE_BIDIR: false
+
+DATA:
+  root: NeRDD/LSTAM
+  whole_t: 8000
+  res: [346, 260]
+  num_classes: 2
+
+TRAIN:
+  seed: 37
+  epochs: 50
+  batch_size: 1
+  optim: AdamW
+  lr: 0.0001
+  max_events_num: 700000
+  model_save_root: log/LSTAM_NeRDD
+
+  # MS-SSTC
+  k: 3
+  t: 5
+  gamma: 2.0
+  ms_sstc_dir_alpha: 0.60
+  ms_sstc_dir_beta: 2.0
+  ms_sstc_tv2_lambda: 0.01
+  ms_sstc_dir_warmup: 5
+  ms_sstc_tv2_warmup: 5
+  # ms_sstc_t_list: [3, 5, 7]
+  # ms_sstc_k_list: [3]
+
+TEST:
+  vis: true
+  vis_dir: results/LSTAM_NeRDD/vis
+  vis_backend: nerdd2d
+  vis_mode: gray_black
+  vis_q: 99.5
+  vis_gamma: 0.6
+  vis_blur: 3
+  vis_min_pos_events: 50
+  eval: true
+  roc: true
+  pd_detT: 50
+  correct_thresh: 0.0001
+  save: true
+  curves_dir: results/LSTAM_NeRDD
+  test_split: val
+  sweep_start: 0.55
+  sweep_stop:  1.00
+  sweep_step:  0.001
+  model_path: log/LSTAM_NeRDD/best_iou_seed37.pt
+  eval_tau: 0.9
+
