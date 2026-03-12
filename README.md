@@ -127,9 +127,9 @@ We do not redistribute the raw datasets in this repository.
 
 ### EV-UAV
 
-Official EV-UAV dataset/repository:
+Official EV-UAV dataset download:
 
-- https://github.com/ChenYichen9527/Ev-UAV
+- https://doi.org/10.5281/zenodo.10281437
 
 Expected layout:
 
