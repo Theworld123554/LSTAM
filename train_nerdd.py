@@ -96,6 +96,8 @@ if __name__ == '__main__':
     evaluter = evalute(cfg)
 
     # mlflow
+    os.makedirs("mlruns", exist_ok=True)
+    mlflow.set_tracking_uri("file:" + os.path.abspath("mlruns"))
     mlflow.set_experiment('train_nerdd')
     with mlflow.start_run(run_name='train_nerdd'):
         global_step = 0
