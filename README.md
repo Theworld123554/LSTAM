@@ -129,7 +129,9 @@ We do not redistribute the raw datasets in this repository.
 
 Official EV-UAV dataset download:
 
-- https://doi.org/10.5281/zenodo.10281437
+- Baidu Netdisk: https://pan.baidu.com/s/15pAlu3KP1uXych-c3SC5qA?pwd=sbr2
+- Google Drive: https://drive.google.com/drive/folders/1VIkBFx5Po0KPIFBYOL_appLVie5wgdyi
+- Project repository: https://github.com/ChenYichen9527/Ev-UAV
 
 Expected layout:
 
@@ -150,9 +152,10 @@ DATA:
 
 ### NeRDD
 
-Official NeRDD dataset page:
+Official NeRDD dataset download and project page:
 
-- https://github.com/MagriniGabriele/NeRDD
+- Google Drive: https://drive.google.com/file/d/1LbNW8zaCA6rqaGNA54IeqgjovY_aLSeU/view?usp=sharing
+- Project repository: https://github.com/MagriniGabriele/NeRDD
 
 Place the raw NeRDD data and split files as:
 
