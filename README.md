@@ -85,6 +85,10 @@ conda create -n lstam python=3.10 -y
 conda activate lstam
 python -m pip install --upgrade pip
 
+# CUDA 11.8 compile toolchain for lib/hais_ops
+conda install -y -c nvidia/label/cuda-11.8.0 -c defaults \
+  cuda-nvcc=11.8.89 cuda-cudart=11.8.89 cuda-cudart-dev=11.8.89 cuda-command-line-tools=11.8.0
+
 pip install --extra-index-url https://download.pytorch.org/whl/cu118 \
   torch==2.3.0+cu118 torchvision==0.18.0+cu118 torchaudio==2.3.0+cu118 triton==2.3.0
 
@@ -92,6 +96,10 @@ pip install \
   spconv-cu118==2.3.8 cumm-cu118==0.7.11 ccimport==0.4.4 pccm==0.4.16 pybind11==3.0.0 \
   numpy==2.2.6 scipy==1.15.3 einops==0.8.1 transformers==4.55.0 ninja==1.11.1.4 packaging==25.0 \
   mlflow tqdm pyyaml pillow opencv-python causal-conv1d==1.4.0 mamba-ssm==2.2.2
+
+export CUDA_HOME=$CONDA_PREFIX
+export PATH=$CUDA_HOME/bin:$PATH
+export LD_LIBRARY_PATH=$CUDA_HOME/lib64:$CUDA_HOME/lib:${LD_LIBRARY_PATH}
 
 cd lib/hais_ops
 python setup.py build_ext develop
@@ -101,13 +109,16 @@ cd ../..
 Quick sanity check:
 
 ```bash
-python -c "import torch, spconv, mlflow, yaml, cv2; import mamba_ssm; print(torch.__version__)"
+nvcc --version
+python -c "import torch, spconv, mlflow, yaml, cv2; import mamba_ssm; print(torch.__version__, torch.version.cuda)"
 ```
 
 Notes:
 
 - `requirements.txt` is kept as an environment reference rather than a strict one-command installer.
 - Build `lib/hais_ops` only after the PyTorch and CUDA stack is ready.
+- `lib/hais_ops` requires CUDA 11.8 compiler tools and matching CUDA development headers visible under `CUDA_HOME`.
+- If your environment is missing headers such as `cusparse.h` or `cublas_v2.h`, install the matching CUDA 11.8 development packages or use a full CUDA 11.8 toolkit.
 - If your platform cannot install `mamba-ssm` or `causal-conv1d` directly from PyPI, use a compatible prebuilt wheel for your Python, CUDA, and PyTorch versions.
 
 ## Data Preparation
