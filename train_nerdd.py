@@ -213,19 +213,12 @@ if __name__ == '__main__':
 
                     iou = evaluter.evaluate_semantic_segmantation_miou()
                     seg_acc = getattr(evaluter, "evaluate_seg_acc", lambda: None)()
-                    pd = getattr(evaluter, "evaluate_pd", lambda: None)()
-                    fa = getattr(evaluter, "evaluate_fa", lambda: None)()
-
                     logline = f"[Val][Epoch {epoch+1}] iou:{float(iou):.9f}"
                     if seg_acc is not None: logline += f",seg_acc:{float(seg_acc):.9f}"
-                    if pd is not None:      logline += f",pd:{float(pd):.9f}"
-                    if fa is not None:      logline += f",fa:{float(fa):.9f}"
                     print(logline)
 
                     mlflow.log_metric("val_iou", float(iou), step=epoch)
                     if seg_acc is not None: mlflow.log_metric("val_seg_acc", float(seg_acc), step=epoch)
-                    if pd is not None:      mlflow.log_metric("val_pd", float(pd), step=epoch)
-                    if fa is not None:      mlflow.log_metric("val_fa", float(fa), step=epoch)
 
                     if float(iou) > best_iou:
                         best_iou = float(iou)

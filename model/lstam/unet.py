@@ -20,7 +20,7 @@ class LSTAM(nn.Module):
         self._dbg_epoch_every = int(getattr(cfg, "DEBUG_EPOCH_EVERY", 5))
         self._dbg_last_epoch_printed = {2: -1, 3: -1, 4: -1}
         self._dbg_rank0_only = bool(getattr(cfg, "DEBUG_RANK0_ONLY", True))
-        self._dbg_enable = bool(cfg_get(cfg, "DEBUG_STSAA_PRINT", "DEBUG_MS3M_PRINT", True))
+        self._dbg_enable = bool(cfg_get(cfg, "DEBUG_STSAA_PRINT", "DEBUG_MS3M_PRINT", False))
 
         need_decoder_skip = bool(
             cfg_get(cfg, "DECODER_STSAA_ENABLE", "DECODER_MS3M_ENABLE", False)
@@ -56,7 +56,7 @@ class LSTAM(nn.Module):
         self.decoder.set_epoch(alpha)
         progress = min(1.0, max(0.0, epoch / float(max_epoch)))
         self.set_curriculum_progress(progress)
-        if (epoch % 10) == 0:
+        if self._dbg_enable and (epoch % 10) == 0:
             msg = f"[GateTemp] epoch={epoch} alpha={alpha:.3f}"
             if hasattr(self.encoder, "freq_ctx2"):
                 msg += f", scale2={self.encoder.freq_ctx2.scale_strength:.4f}"
