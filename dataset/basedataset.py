@@ -86,6 +86,7 @@ class BaseDataLoader(torch.utils.data.Dataset):
         feature_batches=[]
         seg_label_batches=[]
         idx_label_batches = []
+        file_name_batches = []
 
         for i,ev in enumerate(batch):
             ev_loc = ev['ev_loc']
@@ -101,6 +102,9 @@ class BaseDataLoader(torch.utils.data.Dataset):
 
             idx_label =ev['idx']
             idx_label_batches.append(idx_label)
+
+            if 'file_name' in ev:
+                file_name_batches.append(ev['file_name'])
 
 
 
@@ -130,6 +134,8 @@ class BaseDataLoader(torch.utils.data.Dataset):
         output['p2v_map'] = p2v_map
         output['locs'] = locs_batches
         output['idx_label'] = idx_label_batches
+        if file_name_batches:
+            output['file_name'] = file_name_batches
 
         return output
 

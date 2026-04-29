@@ -1,4 +1,4 @@
-﻿import os
+import os
 
 import torch
 from configs.configs import cfg
@@ -61,7 +61,13 @@ if __name__ == '__main__':
                     evaluter.roc_update(ts,preds,idx,label_cpu,ev_locs)
 
             if getattr(cfg, "save", False):
-                save_path = os.path.join(triplet_root, f"{model_prefix}_sample{sample:04d}.png")
+                file_names = ev.get('file_name')
+                if file_names:
+                    npz_stem = os.path.splitext(os.path.basename(file_names[0]))[0]
+                    save_name = f"{model_prefix}_sample{sample:04d}_{npz_stem}"
+                else:
+                    save_name = f"{model_prefix}_sample{sample:04d}"
+                save_path = os.path.join(triplet_root, f"{save_name}.png")
                 saved = save_prediction_triplet(
                     coords=ev_locs[:, 1:4],
                     preds=preds,

@@ -10,10 +10,11 @@ class EvUAV(BaseDataLoader):
 
         self.mode = mode
         self.root = os.path.join(self.root,mode)
-        self.file_list = os.listdir(self.root)
+        self.file_list = sorted(os.listdir(self.root))
 
     def __getitem__(self, idx):
-        events = np.load(os.path.join(self.root,self.file_list[idx]))
+        file_name = self.file_list[idx]
+        events = np.load(os.path.join(self.root, file_name))
         evs_norm,ev_loc,seg_label,idx= events['evs_norm'][:,0:4],events['ev_loc'],events['evs_norm'][:,4],events['evs_norm'][:,5]
 
 
@@ -32,6 +33,7 @@ class EvUAV(BaseDataLoader):
         out['evs_norm']=evs_norm
         out['seg_label']=seg_label
         out['idx'] = idx
+        out['file_name'] = file_name
 
         return out
 
