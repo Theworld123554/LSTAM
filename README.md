@@ -1,4 +1,4 @@
-﻿# LSTAM
+# LSTAM
 
 Official supplementary code release for the paper **"Unleashing the Spatiotemporal Potential of Event Cameras for Anti-UAV Small Object Perception"**.
 
@@ -204,10 +204,16 @@ DATA:
 
 ### EV-UAV
 
-Train on EV-UAV:
+Train on EV-UAV with one GPU:
 
 ```bash
 python train.py --config configs/evuav.yaml
+```
+
+Train with multiple GPUs on one machine:
+
+```bash
+python train.py --config configs/evuav.yaml --gpus 2
 ```
 
 Evaluate on EV-UAV:
@@ -279,4 +285,5 @@ This codebase builds on the following open-source projects:
 - [`spconv`](https://github.com/traveller59/spconv) for sparse 3D convolution and sparse tensor infrastructure
 
 We thank the authors and maintainers of these projects for making their implementations publicly available.
+
 

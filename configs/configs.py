@@ -7,6 +7,7 @@ def get_parser():
     default_config = os.path.join(config_dir, 'evuav.yaml')
     parser = argparse.ArgumentParser(description='Event Point Cloud Segmentation')
     parser.add_argument('--config', default=default_config, type=str, help='path to config file')
+    parser.add_argument('--gpus', default=1, type=int, help='number of GPUs used by train.py')
 
     args_cfg = parser.parse_args()
     assert args_cfg.config is not None
@@ -22,4 +23,5 @@ def get_parser():
     return args_cfg
 
 cfg = get_parser()
+
 
