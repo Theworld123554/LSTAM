@@ -91,7 +91,7 @@ def train_worker(rank, world_size, master_port):
 
     net = LSTAM(cfg).to(device).train()
     if world_size > 1:
-        net = DDP(net, device_ids=[rank], output_device=rank, find_unused_parameters=True)
+        net = DDP(net, device_ids=[rank], output_device=rank, static_graph=True)
 
     dataset = EvUAV(cfg, mode='train')
     if world_size > 1:
@@ -320,4 +320,5 @@ def main():
 
 if __name__ == '__main__':
     main()
+
 
