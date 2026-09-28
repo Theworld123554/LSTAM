@@ -10,9 +10,21 @@ import tqdm
 
 if __name__ == '__main__':
     device = "cuda:0"
+    torch.backends.cudnn.benchmark = bool(getattr(cfg, "cudnn_benchmark", False))
 
     net = LSTAM(cfg).eval()
     net.cuda()
+
+    inference_execution = str(
+        getattr(cfg, "inference_stsaa_mamba_execution", "compact")
+    ).strip().lower()
+    if inference_execution not in {"compact", "direct_masked"}:
+        raise ValueError(
+            "inference_stsaa_mamba_execution must be 'compact' or "
+            f"'direct_masked', got {inference_execution!r}"
+        )
+    net.encoder.stsaa_mamba_execution = inference_execution
+    net.decoder.dec_stsaa_mamba_execution = inference_execution
 
     test_split = getattr(cfg, "test_split", "test")
     dataset = EvUAV(cfg, mode=test_split)
@@ -41,7 +53,7 @@ if __name__ == '__main__':
         special_bg_low = list(getattr(cfg, 'vis_special_samples_test', [8, 22, 23]))
 
     for sample,ev in enumerate(test_dataloader):
-        with torch.no_grad():
+        with torch.inference_mode():
             x = ev['voxel_ev']
             label = ev['seg_label'].float().cuda()
             label_cpu = label.detach().cpu()

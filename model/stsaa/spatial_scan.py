@@ -7,7 +7,13 @@ from .mamba_blocks import LongWindowMamba
 class SpatialSS2D(nn.Module):
     """Bidirectional selective-scan for 2D spatial aggregation on the Z-Y plane."""
 
-    def __init__(self, channels: int, dropout: float = 0.1, use_checkpoint: bool = False):
+    def __init__(
+        self,
+        channels: int,
+        dropout: float = 0.1,
+        use_checkpoint: bool = False,
+        init_mode: str = "zero",
+    ):
         super().__init__()
         self.norm = nn.LayerNorm(channels)
         self.scan_z = LongWindowMamba(
@@ -15,12 +21,14 @@ class SpatialSS2D(nn.Module):
             dropout=dropout,
             mask_mode="spatial",
             use_checkpoint=use_checkpoint,
+            init_mode=init_mode,
         )
         self.scan_y = LongWindowMamba(
             channels,
             dropout=dropout,
             mask_mode="spatial",
             use_checkpoint=use_checkpoint,
+            init_mode=init_mode,
         )
         self.fuse = nn.Linear(channels * 2, channels, bias=False)
         self.act = nn.SiLU()

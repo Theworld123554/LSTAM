@@ -22,6 +22,11 @@ def checkpoint_sparse_module(module, x):
         spconv.SparseConvTensor with checkpointed computation.
     """
 
+    # Checkpointing only saves memory for a backward pass. Avoid its Python and
+    # autograd wrapper overhead during no-grad/inference-mode evaluation.
+    if not torch.is_grad_enabled():
+        return module(x)
+
     def forward(features):
         # Rebuild the sparse tensor with detached features for checkpointing
         return module(x.replace_feature(features)).features

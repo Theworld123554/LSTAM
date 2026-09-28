@@ -80,6 +80,10 @@ class TemporalFFTContext(nn.Module):
         self.last_total_log_mean = None
         self.last_valid_ratio = 0.0
         self.last_scale_mean = None
+        # Collecting these diagnostics calls .item()/.cpu() and synchronizes
+        # every STSAA stage.  Keep the training behavior, but make normal
+        # no-grad inference asynchronous unless diagnostics are requested.
+        self.collect_inference_stats = False
 
     @staticmethod
     def _prepare_mask_and_valid(
@@ -138,6 +142,21 @@ class TemporalFFTContext(nn.Module):
         self.last_valid_ratio = 0.0
         self.last_scale_mean = 1.0
 
+    def _inference_fft_constants(self, length: int, device: torch.device, dtype: torch.dtype):
+        """Cache immutable FFT grid tensors used repeatedly during inference."""
+        cache = getattr(self, "_fft_constant_cache", None)
+        if cache is None:
+            cache = {}
+            self._fft_constant_cache = cache
+        key = (int(length), device.type, device.index, dtype)
+        value = cache.get(key)
+        if value is None:
+            window = torch.hann_window(length, device=device, dtype=dtype).view(1, -1, 1)
+            freq = torch.fft.rfftfreq(length, d=1.0, device=device).to(dtype=dtype).view(1, -1, 1)
+            value = (window, window.square(), freq, torch.clamp(freq.max(), min=1e-6))
+            cache[key] = value
+        return value
+
     def _fft_stats_for_scale(
         self,
         seq32: torch.Tensor,
@@ -158,22 +177,32 @@ class TemporalFFTContext(nn.Module):
             seq_res = seq32
             mask_res = mask32
 
-        window = torch.hann_window(seq_res.size(1), device=seq_res.device, dtype=seq_res.dtype).view(1, -1, 1)
+        cached_constants = None
+        if not torch.is_grad_enabled():
+            cached_constants = self._inference_fft_constants(
+                seq_res.size(1), seq_res.device, seq_res.dtype
+            )
+            window, window_energy, freq, freq_max = cached_constants
+        else:
+            window = torch.hann_window(
+                seq_res.size(1), device=seq_res.device, dtype=seq_res.dtype
+            ).view(1, -1, 1)
+            window_energy = window.square()
         seq_win = seq_res * window
         seq_win = seq_win * mask_res
 
         spec = torch.fft.rfft(seq_win, dim=1)
         power = spec.abs().square()
-        window_energy = window.square()
         effective_energy = (window_energy * mask_res).sum(dim=1, keepdim=True)
         effective_energy = effective_energy.clamp_min(1e-6)
         norm_power = power / effective_energy
 
         bins = norm_power.size(1)
         k = min(self.keep_bins, bins)
-        freq = torch.fft.rfftfreq(seq_res.size(1), d=1.0, device=seq_res.device)
-        freq = freq.to(dtype=norm_power.dtype).view(1, -1, 1)
-        freq_max = torch.clamp(freq.max(), min=1e-6)
+        if cached_constants is None:
+            freq = torch.fft.rfftfreq(seq_res.size(1), d=1.0, device=seq_res.device)
+            freq = freq.to(dtype=norm_power.dtype).view(1, -1, 1)
+            freq_max = torch.clamp(freq.max(), min=1e-6)
 
         low = norm_power[:, :k, :].sum(dim=1)
         high = norm_power[:, -k:, :].sum(dim=1)
@@ -299,7 +328,8 @@ class TemporalFFTContext(nn.Module):
 
         seq, mask_exp, valid_mask = self._prepare_mask_and_valid(seq, mask, device, N)
 
-        if not valid_mask.any():
+        collect_stats = torch.is_grad_enabled() or self.collect_inference_stats
+        if collect_stats and not valid_mask.any():
             self._reset_last_stats()
             return bias_out, scale_out, freq_out
 
@@ -361,19 +391,31 @@ class TemporalFFTContext(nn.Module):
         freq_embed = self.freq_encoder(freq_global)
         freq_embed = torch.where(mask_full, freq_embed, torch.zeros_like(freq_embed))
 
-        self._update_last_stats(
-            N,
-            valid_mask,
-            low_records,
-            mid_records,
-            high_records,
-            contrast_records,
-            centroid_records,
-            bandwidth_records,
-            peak_records,
-            total_log_records,
-            scale,
-        )
+        if collect_stats:
+            self._update_last_stats(
+                N,
+                valid_mask,
+                low_records,
+                mid_records,
+                high_records,
+                contrast_records,
+                centroid_records,
+                bandwidth_records,
+                peak_records,
+                total_log_records,
+                scale,
+            )
+        else:
+            self.last_low_mean = None
+            self.last_mid_mean = None
+            self.last_high_mean = None
+            self.last_contrast_mean = None
+            self.last_centroid_mean = None
+            self.last_bandwidth_mean = None
+            self.last_peak_mean = None
+            self.last_total_log_mean = None
+            self.last_valid_ratio = None
+            self.last_scale_mean = None
 
         bias_out = bias.to(dtype=seq.dtype)
         scale_out = scale.to(dtype=seq.dtype)

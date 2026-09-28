@@ -202,6 +202,32 @@ DATA:
 
 ## Running Experiments
 
+### Efficient inference configuration
+
+This branch keeps all LSTAM/STSAA components enabled and exposes the efficient
+inference path used for the width-8 model. The default EV-UAV evaluation
+enables:
+
+- one vectorized mask-aware long-window Mamba call instead of per-length
+  compaction and scattering;
+- direct execution of sparse blocks when gradients are disabled;
+- cached input-independent FFT tensors and synchronization-free inference
+  diagnostics;
+- cuDNN autotuning for the fixed-shape evaluation workload.
+
+Run the efficient path with the standard commands:
+
+```bash
+python train.py --config configs/evuav.yaml
+python test.py --config configs/evuav.yaml
+```
+
+Training retains `STSAA_MAMBA_EXECUTION: compact`; `test.py` switches to the
+vectorized path through `inference_stsaa_mamba_execution: direct_masked`. Set
+that inference option to `compact` to recover the original execution path. The
+two paths use the same learned parameters, although their different GPU
+reduction/order patterns can produce small floating-point differences.
+
 ### EV-UAV
 
 Train on EV-UAV with one GPU:

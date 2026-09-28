@@ -26,6 +26,7 @@ from model.utils.sparse_ops import (
     downsample_dense_to,
     pool_planes_for_bias,
     run_mamba_compact,
+    run_mamba_masked,
     sparse_to_dense,
     time_seq_to_sparse,
 )
@@ -78,6 +79,22 @@ class LSTAMDecoder(nn.Module):
         dec_fft_windows = cfg_get(cfg, "DECODER_FFT_WINDOW_LENGTHS", None, [0, 16, 32, 64])
         mamba_checkpoint = bool(cfg_get(cfg, "STSAA_MAMBA_CHECKPOINT", "MAMBA_CHECKPOINT", False))
         mamba_share_bidir = bool(cfg_get(cfg, "STSAA_MAMBA_SHARE_BIDIR", "MAMBA_SHARE_BIDIR", False))
+        mamba_init_mode = str(
+            cfg_get(cfg, "STSAA_MAMBA_INIT_MODE", "MAMBA_INIT_MODE", "zero")
+        ).strip().lower()
+        self.dec_stsaa_mamba_execution = str(
+            cfg_get(
+                cfg,
+                "DECODER_STSAA_MAMBA_EXECUTION",
+                None,
+                cfg_get(cfg, "STSAA_MAMBA_EXECUTION", None, "compact"),
+            )
+        ).strip().lower()
+        if self.dec_stsaa_mamba_execution not in {"compact", "direct_masked"}:
+            raise ValueError(
+                "DECODER_STSAA_MAMBA_EXECUTION must be 'compact' or "
+                f"'direct_masked', got {self.dec_stsaa_mamba_execution!r}"
+            )
         adapter_dropout = float(cfg_get(cfg, "STSAA_ADAPTER_DROPOUT", "MS3M_ADAPTER_DROPOUT", 0.1))
         self.stsaa_adapter_dropout = adapter_dropout
         self._stsaa_algo = None
@@ -198,7 +215,11 @@ class LSTAMDecoder(nn.Module):
                     algo=self._stsaa_algo,
                 ),
             ])
-            self.dspatial_long4 = SpatialSS2D(4 * width, use_checkpoint=mamba_checkpoint)
+            self.dspatial_long4 = SpatialSS2D(
+                4 * width,
+                use_checkpoint=mamba_checkpoint,
+                init_mode=mamba_init_mode,
+            )
             self.dlocal_refinement4 = LocalRefinement2DHead(4 * width)
             self.dlong_conv4 = nn.Sequential(
                 nn.Linear(4 * width, 4 * width, bias=False),
@@ -234,6 +255,7 @@ class LSTAMDecoder(nn.Module):
                 4 * width,
                 use_checkpoint=mamba_checkpoint,
                 share_bidirectional_params=mamba_share_bidir,
+                init_mode=mamba_init_mode,
             )
             self.dnormL4 = nn.LayerNorm(4 * width)
             self.dnormS4 = nn.LayerNorm(4 * width)
@@ -295,7 +317,11 @@ class LSTAMDecoder(nn.Module):
                     algo=self._stsaa_algo,
                 ),
             ])
-            self.dspatial_long3 = SpatialSS2D(2 * width, use_checkpoint=mamba_checkpoint)
+            self.dspatial_long3 = SpatialSS2D(
+                2 * width,
+                use_checkpoint=mamba_checkpoint,
+                init_mode=mamba_init_mode,
+            )
             self.dlocal_refinement3 = LocalRefinement2DHead(2 * width)
             self.dlong_conv3 = nn.Sequential(
                 nn.Linear(2 * width, 2 * width, bias=False),
@@ -331,6 +357,7 @@ class LSTAMDecoder(nn.Module):
                 2 * width,
                 use_checkpoint=mamba_checkpoint,
                 share_bidirectional_params=mamba_share_bidir,
+                init_mode=mamba_init_mode,
             )
             self.dnormL3 = nn.LayerNorm(2 * width)
             self.dnormS3 = nn.LayerNorm(2 * width)
@@ -502,7 +529,12 @@ class LSTAMDecoder(nn.Module):
         logits = torch.tanh(gate_in)
         G = torch.sigmoid(alpha * logits)
         X_seq = F.silu(G * Sn_scaled + Ln_scaled)
-        Y_long_seq = run_mamba_compact(X_seq, mask_L, mamba_block, delta_bias=delta_bias_seq)
+        run_mamba = (
+            run_mamba_masked
+            if self.dec_stsaa_mamba_execution == "direct_masked"
+            else run_mamba_compact
+        )
+        Y_long_seq = run_mamba(X_seq, mask_L, mamba_block, delta_bias=delta_bias_seq)
         return Y_long_seq, logits, mask_L, mask_align
 
     def _dstsaa_upsample_long(self, y_long, Y_long_seq, shape, stsaa_inv):
@@ -617,7 +649,12 @@ class LSTAMDecoder(nn.Module):
             L = long_conv(L_seq)
             Ln = norm_l(L)
             X_seq = F.silu(Ln)
-            Y_long_seq = run_mamba_compact(X_seq, mask_L, mamba_block, delta_bias=delta_bias_seq)
+            run_mamba = (
+                run_mamba_masked
+                if self.dec_stsaa_mamba_execution == "direct_masked"
+                else run_mamba_compact
+            )
+            Y_long_seq = run_mamba(X_seq, mask_L, mamba_block, delta_bias=delta_bias_seq)
             del delta_bias_seq
             feat_long_up = self._dstsaa_upsample_long(y_long, Y_long_seq, shape, stsaa_inv)
             if enc_skip is not None:

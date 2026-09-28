@@ -195,6 +195,22 @@ def _tail_state_carry(
     return F.softplus(tail_dt).sum(dim=0)
 
 
+def run_mamba_masked(
+    seq: torch.Tensor,
+    mask: torch.Tensor | None,
+    module: LongWindowMamba,
+    delta_bias: torch.Tensor | None = None,
+):
+    """Run one vectorized, mask-aware Mamba call without length bucketing.
+
+    ``LongWindowMamba`` already applies the validity mask in its selective-scan
+    path. A single padded batch therefore avoids the repeated compaction,
+    grouping, and scatter operations used by ``run_mamba_compact``.
+    """
+    mask_bool = _as_bool_mask_2d(mask) if mask is not None else None
+    return module(seq, mask_bool, delta_bias=delta_bias)
+
+
 def run_mamba_compact(
     seq: torch.Tensor,
     mask: torch.Tensor | None,

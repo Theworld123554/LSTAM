@@ -21,6 +21,8 @@ STRUCTURE:
   STSAA_STAGES: [3, 4]
   STSAA_MAMBA_CHECKPOINT: false
   STSAA_MAMBA_SHARE_BIDIR: false
+  STSAA_MAMBA_INIT_MODE: mamba
+  STSAA_MAMBA_EXECUTION: compact
 
 DATA:
   root: EV-UAV
@@ -49,6 +51,8 @@ TRAIN:
   ms_sstc_k_list: [3]
 
 TEST:
+  cudnn_benchmark: true
+  inference_stsaa_mamba_execution: direct_masked
   vis: true
   vis_dir: results/LSTAM/vis
   eval: true

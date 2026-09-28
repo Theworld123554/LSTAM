@@ -55,6 +55,10 @@ class SdwimFuseGate(nn.Module):
         self.last_gate_mean = None
         self.last_logits_std = None
         self.last_delta_mean = None
+        # Runtime statistics force device-to-host synchronization.  They are
+        # disabled in no-grad inference by default and can be explicitly
+        # re-enabled for diagnostic runs.
+        self.collect_inference_stats = False
 
     def set_alpha(self, value: float):
         """Update the temperature of the fuse gate."""
@@ -65,10 +69,11 @@ class SdwimFuseGate(nn.Module):
             a = self.proj_ms(a)
 
         a_n = self.norm_ms(a)
+        delta = a - b
 
         if self.gate_mode == "scalar":
             s = a_n.mean(dim=-1, keepdim=True)                      # [N,1]
-            d = (a - b).abs().mean(dim=-1, keepdim=True)            # [N,1]
+            d = delta.abs().mean(dim=-1, keepdim=True)              # [N,1]
             inp = torch.cat([s, d], dim=-1)                         # [N,2]
             logits = self.fc2(self.act(self.fc1(inp)))
             logits = torch.tanh(logits)
@@ -77,9 +82,9 @@ class SdwimFuseGate(nn.Module):
         else:
             N, C = a_n.shape
             aG = a_n.view(N, self.G, self.Cg)
-            bG = b.view(N, self.G, self.Cg)
+            deltaG = delta.view(N, self.G, self.Cg)
             sG = aG.mean(dim=-1)                 # [N,G]
-            dG = (aG - bG).abs().mean(dim=-1)    # [N,G]
+            dG = deltaG.abs().mean(dim=-1)       # [N,G]
             inpG = torch.stack([sG, dG], dim=-1).view(N * self.G, 2)    # [N*G,2]
             logitsG = self.fc2g(self.act(self.fc1g(inpG))).view(N, self.G, 1)  # [N,G,1]
             logitsG = torch.tanh(logitsG)
@@ -87,9 +92,16 @@ class SdwimFuseGate(nn.Module):
             g = gG.repeat_interleave(self.Cg, dim=-1).view(N, C)      # [N,C]
             logits_stat = logitsG
 
-        y = b + g * (a - b)
+        # Keep the original two-subtraction autograd graph during training,
+        # but reuse the already computed delta in inference.
+        y = b + g * ((a - b) if torch.is_grad_enabled() else delta)
 
-        self.last_gate_mean = float(g.mean().detach().cpu())
-        self.last_logits_std = float(logits_stat.std().detach().cpu())
-        self.last_delta_mean = float((a - b).abs().mean().detach().cpu())
+        if torch.is_grad_enabled() or self.collect_inference_stats:
+            self.last_gate_mean = float(g.mean().detach().cpu())
+            self.last_logits_std = float(logits_stat.std().detach().cpu())
+            self.last_delta_mean = float(delta.abs().mean().detach().cpu())
+        else:
+            self.last_gate_mean = None
+            self.last_logits_std = None
+            self.last_delta_mean = None
         return y
