@@ -8,7 +8,7 @@ import unittest
 import numpy as np
 
 from tools.convert_fred_to_lstam import (
-    Box, EVENT_DTYPE, build_split_manifest, choose_kept_clips, frame_boundaries, label_events,
+    Box, EVENT_DTYPE, build_split_manifest, choose_kept_clips, frame_boundaries, label_events, parse_coordinates,
 )
 from utils.fred_metrics import FastRoc
 
@@ -38,6 +38,11 @@ class FredProtocolTests(unittest.TestCase):
         np.testing.assert_array_equal(valid, [0, 1, 1, 1, 1, 0])
         np.testing.assert_array_equal(seg, [0, 1, 0, 0, 0, 0])
         np.testing.assert_array_equal(ids, [0, 2, 0, 0, 0, 0])
+
+    def test_annotation_clock(self):
+        boxes, _ = parse_coordinates(b"0.1: 1,1,4,4,2,object\n")
+        self.assertEqual(list(boxes), [100000])
+        self.assertEqual(boxes[100000][0].object_id, 2)
 
     def test_eval_keeps_negatives(self):
         target = np.array([False, True, False, False, False, False])

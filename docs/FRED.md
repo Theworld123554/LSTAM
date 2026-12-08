@@ -30,7 +30,7 @@ FRED/LSTAM_frame_aligned_v1/_meta/{protocol,split_manifest}.json
 
 The official test split is untouched. The validation set is sampled by **sequence**, with seed 37, from the official training sequences. Compare the generated manifest against the [exact reference IDs](fred_split_manifest.json).
 
-- Events are assigned to the nearest event-frame timestamp using adjacent-frame midpoints. An event inside any box on its assigned frame is foreground; an annotated timeline frame without a box is background. Events outside time coverage have `valid_mask=0` and are excluded from supervision and scoring. Positive object IDs are retained for detection metrics.
+- Annotation timestamps in `coordinates.txt` are in seconds; event-frame filename timestamps are in microseconds. The converter first aligns these clocks, then assigns each event to its nearest event frame by adjacent-frame midpoints. An event inside any box on its assigned frame is foreground; a timeline frame without a box is background. Events outside time coverage have `valid_mask=0` and are excluded from supervision and scoring. Positive object IDs are retained for detection metrics.
 - Clips are nonoverlapping, half-open four-second intervals. The voxel grid is 346×260 with 8,000 time bins (**not** an eight-second FRED clip). Up to 700,000 events are retained by deterministic time-ordered sampling. Training keeps target clips and a deterministic subset of empty clips; validation and test retain all full clips, including negatives.
 - NPZ fields: `ev_loc[N,3]` (x, y, time bin), `evs_norm[N,6]` (normalized x/y/time, polarity, binary label, object ID), `valid_mask[N]`, `sequence_id`, `clip_start_us`, `clip_end_us`.
 
