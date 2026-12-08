@@ -13,6 +13,21 @@ Reported event-only results are **74.59% IoU / 77.35% Acc** on EV-UAV, **85.54% 
 
 This release has two branches: `main` (reference implementation) and `efficient` (alternative inference execution). Both include the FRED pipeline; the archived FRED results use the reference execution path.
 
+## Pretrained checkpoints
+
+Two EV-UAV checkpoints (seed 37) are available in the [Google Drive folder](https://drive.google.com/drive/folders/1JbfF-s39TDC9F64vtqHHAweiRShEGVQI?usp=drive_link). The paper reports five-seed averages for our EV-UAV models; each download is a single run.
+
+| Model | Git branch | `STRUCTURE.width` | Checkpoint |
+| --- | --- | ---: | --- |
+| Standard | `main` | 12 | [LSTAM_EV-UAV_Standard_width12_seed37.pt](https://drive.google.com/file/d/1gMIsxrS9RV8rB2kCDhfmBYdDQvLPMCfI/view) |
+| Efficient | `efficient` | 8 | [LSTAM_EV-UAV_Efficient_width8_seed37.pt](https://drive.google.com/file/d/1JySepZM7cFVVX-ztm0i-74jSU9H-Ibga/view) |
+
+To evaluate a checkpoint, switch to its branch and copy `configs/evuav.yaml` to `configs/evuav_checkpoint.yaml`. In that copy, set `STRUCTURE.width` to the value above (both branches default to 8), `TEST.model_path` to the downloaded `.pt` file, and `DATA.root` to your EV-UAV directory. From the repository root, run:
+
+```bash
+python test.py --config configs/evuav_checkpoint.yaml
+```
+
 ## Method Overview
 
 ### Overall pipeline
