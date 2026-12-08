@@ -9,9 +9,9 @@ Our method follows two core ideas from the paper:
 - `LSTAM` partitions long event streams into consecutive time bins, strengthens multi-scale semantics within each bin, and then performs spatiotemporal modeling over the whole stream.
 - `MS-SSTC` is a time-priority, multi-scale supervision scheme that favors temporally continuous trajectories while suppressing spatially connected clutter.
 
-Reported event-only results are **74.59% IoU / 77.35% Acc** on EV-UAV, **85.54% / 92.32%** on NeRDD (full training), and **81.73% / 92.98%** on the held-out FRED test split. Acc here is foreground-event accuracy, not overall pixel accuracy. For FRED, see the [protocol, split manifest, commands and four-metric comparison](docs/FRED.md).
+Reported event-only results are **74.59% IoU / 77.35% Acc** on EV-UAV, **85.54% / 92.32%** on NeRDD (full training), and **81.73% / 92.98%** on the held-out FRED test split. Acc here is foreground-event accuracy, not overall pixel accuracy.
 
-This release has two branches: `main` (reference implementation) and `efficient` (alternative inference execution). Both include the FRED pipeline; the archived FRED results use the reference execution path.
+This release has two branches: `main` (reference implementation) and `efficient` (alternative inference execution). Both support all three datasets.
 
 ## Pretrained checkpoints
 
@@ -68,7 +68,7 @@ The figure below shows representative results on event-based small-object percep
 LSTAM/
 |-- configs/                      Experiment configs
 |-- dataset/                      EV-UAV, NeRDD and FRED dataset loaders
-|-- docs/                         FRED protocol and exact sequence split
+|-- docs/                         Sequence split manifest
 |-- imgs/                         Figures used in this release
 |-- lib/hais_ops/                 Custom CUDA/C++ ops
 |-- model/                        LSTAM, STSAA, MLSP, and shared blocks
@@ -222,7 +222,17 @@ DATA:
 
 ### FRED
 
-Download the [Florence RGB-Event Drone dataset](https://miccunifi.github.io/FRED/) from its authors. We use only the event stream and time-aligned box annotations, not RGB inputs. Keep the official train/test sequence ZIPs intact and follow the [conversion instructions](docs/FRED.md#prepare-the-clips). The resulting splits contain 166/18/47 sequences (train/validation/test).
+Place the [FRED sequence ZIPs](https://huggingface.co/datasets/GabrieleMagrini/FRED) in `data/FRED/train/` and `data/FRED/test/` without extracting them. From the repository root on Linux, convert the event streams and time-aligned bounding boxes into labeled clips:
+
+```bash
+python -m pip install 'h5py>=3.8,<4'
+c++ -std=c++17 -O2 -fPIC -shared tools/fred_ecf/ecf_codec.cpp \
+    tools/fred_ecf/ecf_decode_c.cpp -o tools/fred_ecf/libecf_decode.so
+python tools/convert_fred_to_lstam.py --data-root data/FRED --out-root FRED/LSTAM_frame_aligned_v1
+python tools/validate_fred_output.py FRED/LSTAM_frame_aligned_v1
+```
+
+The [split manifest](docs/fred_split_manifest.json) lists the 166 training, 18 validation, and 47 official test sequences.
 
 ## Running Experiments
 
@@ -303,7 +313,7 @@ python train_fred.py --config configs/fred_lstam.yaml --gpus 2
 python test_fred.py --config configs/fred_lstam.yaml
 ```
 
-Training selects a checkpoint on validation IoU. Evaluation defaults to the official held-out test sequences at `tau=0.90` and prints IoU, foreground Acc, Pd and Fa. Set `TEST.model_path` to your trained FRED checkpoint; no FRED data or weights are bundled. See [FRED.md](docs/FRED.md) before comparing the detection metrics.
+Set `TEST.model_path` to the FRED checkpoint selected by validation IoU. At `tau=0.90`, the archived reference run matches the paper on IoU and Acc; its Pd (82.55%) and Fa (24.36 × 10⁻⁴) differ from the paper.
 
 ## Tools
 
