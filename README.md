@@ -68,9 +68,8 @@ The figure below shows representative results on event-based small-object percep
 LSTAM/
 |-- configs/                      Experiment configs
 |-- dataset/                      EV-UAV, NeRDD and FRED dataset loaders
-|-- docs/                         Sequence split manifest
 |-- imgs/                         Figures used in this release
-|-- lib/hais_ops/                 Custom CUDA/C++ ops
+|-- lib/                          Native operators and event decoding
 |-- model/                        LSTAM, STSAA, MLSP, and shared blocks
 |-- tools/                        NeRDD/FRED conversion and visualization
 |-- utils/                        Evaluation, visualization, and loss code
@@ -222,17 +221,13 @@ DATA:
 
 ### FRED
 
-Place the [FRED sequence ZIPs](https://huggingface.co/datasets/GabrieleMagrini/FRED) in `data/FRED/train/` and `data/FRED/test/` without extracting them. From the repository root on Linux, convert the event streams and time-aligned bounding boxes into labeled clips:
+Leave the [FRED sequence ZIPs](https://huggingface.co/datasets/GabrieleMagrini/FRED) in `data/FRED/train/` and `data/FRED/test/`. The converter takes validation sequences from the training set (seed 37) and keeps the official test set. Run from the repository root on Linux:
 
 ```bash
 python -m pip install 'h5py>=3.8,<4'
-c++ -std=c++17 -O2 -fPIC -shared tools/fred_ecf/ecf_codec.cpp \
-    tools/fred_ecf/ecf_decode_c.cpp -o tools/fred_ecf/libecf_decode.so
+c++ -std=c++17 -O2 -fPIC -shared lib/ecf/*.cpp -o lib/ecf/libecf_decode.so
 python tools/convert_fred_to_lstam.py --data-root data/FRED --out-root FRED/LSTAM_frame_aligned_v1
-python tools/validate_fred_output.py FRED/LSTAM_frame_aligned_v1
 ```
-
-The [split manifest](docs/fred_split_manifest.json) lists the 166 training, 18 validation, and 47 official test sequences.
 
 ## Running Experiments
 
