@@ -1,3 +1,4 @@
+import os
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
@@ -476,5 +477,7 @@ class LongWindowMamba(nn.Module):
                 if initial_state_carry is not None
                 else x.new_empty(0)
             )
+            if os.environ.get("LSTAM_NONREENTRANT_CHECKPOINT") == "1":
+                return checkpoint(custom_forward, x, mask_arg, delta_arg, carry_arg, use_reentrant=False)
             return checkpoint(custom_forward, x, mask_arg, delta_arg, carry_arg)
         return self._forward_impl(x, mask, delta_bias, initial_state_carry)

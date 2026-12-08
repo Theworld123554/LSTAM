@@ -9,7 +9,9 @@ Our method follows two core ideas from the paper:
 - `LSTAM` partitions long event streams into consecutive time bins, strengthens multi-scale semantics within each bin, and then performs spatiotemporal modeling over the whole stream.
 - `MS-SSTC` is a time-priority, multi-scale supervision scheme that favors temporally continuous trajectories while suppressing spatially connected clutter.
 
-On `EV-UAV`, the method reports **74.59% IoU** and **77.35% Acc**. On `NeRDD`, it reaches **85.54% IoU** and **92.32% Acc**.
+Reported event-only results are **74.59% IoU / 77.35% Acc** on EV-UAV, **85.54% / 92.32%** on NeRDD (full training), and **81.73% / 92.98%** on the held-out FRED test split. Acc here is foreground-event accuracy, not overall pixel accuracy. For FRED, see the [protocol, split manifest, commands and four-metric comparison](docs/FRED.md).
+
+This release has two branches: `main` (reference implementation) and `efficient` (alternative inference execution). Both include the FRED pipeline; the archived FRED results use the reference execution path.
 
 ## Method Overview
 
@@ -50,17 +52,20 @@ The figure below shows representative results on event-based small-object percep
 ```text
 LSTAM/
 |-- configs/                      Experiment configs
-|-- dataset/                      EV-UAV and NeRDD dataset loaders
+|-- dataset/                      EV-UAV, NeRDD and FRED dataset loaders
+|-- docs/                         FRED protocol and exact sequence split
 |-- imgs/                         Figures used in this release
 |-- lib/hais_ops/                 Custom CUDA/C++ ops
 |-- model/                        LSTAM, STSAA, MLSP, and shared blocks
-|-- tools/                        NeRDD preprocessing and video visualization tools
+|-- tools/                        NeRDD/FRED conversion and visualization
 |-- utils/                        Evaluation, visualization, and loss code
 |-- vis/                          Visualization outputs
 |-- train.py                      Train LSTAM on EV-UAV
 |-- test.py                       Evaluate LSTAM on EV-UAV
 |-- train_nerdd.py                Train LSTAM on NeRDD offline clips
 |-- test_nerdd.py                 Evaluate LSTAM on NeRDD offline clips
+|-- train_fred.py                 Train LSTAM on FRED offline clips (one GPU or DDP)
+|-- test_fred.py                  Evaluate four FRED metrics at a fixed threshold
 |-- requirements.txt              Environment snapshot used in our runs
 ```
 
@@ -200,6 +205,10 @@ DATA:
   root: NeRDD/LSTAM
 ```
 
+### FRED
+
+Download the [Florence RGB-Event Drone dataset](https://miccunifi.github.io/FRED/) from its authors. We use only the event stream and time-aligned box annotations, not RGB inputs. Keep the official train/test sequence ZIPs intact and follow the [conversion instructions](docs/FRED.md#prepare-the-clips). The resulting splits contain 166/18/47 sequences (train/validation/test).
+
 ## Running Experiments
 
 ### EV-UAV
@@ -245,6 +254,15 @@ Outputs:
 
 - checkpoints: `log/LSTAM_NeRDD/`
 - evaluation results: `results/LSTAM_NeRDD/`
+
+### FRED (event-only)
+
+```bash
+python train_fred.py --config configs/fred_lstam.yaml --gpus 2
+python test_fred.py --config configs/fred_lstam.yaml
+```
+
+Training selects a checkpoint on validation IoU. Evaluation defaults to the official held-out test sequences at `tau=0.90` and prints IoU, foreground Acc, Pd and Fa. Set `TEST.model_path` to your trained FRED checkpoint; no FRED data or weights are bundled. See [FRED.md](docs/FRED.md) before comparing the detection metrics.
 
 ## Tools
 

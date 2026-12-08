@@ -30,19 +30,21 @@ class NeRDD(BaseDataLoader):
         self.file_list = sorted([f for f in os.listdir(self.root) if f.endswith(".npz")])
 
     def __getitem__(self, idx):
-        events = np.load(os.path.join(self.root, self.file_list[idx]))
-
-        ev_loc = events["ev_loc"]
-        evs_norm_all = events["evs_norm"]
-
-        evs_norm = evs_norm_all[:, 0:4]
+        path = os.path.join(self.root, self.file_list[idx])
+        with np.load(path, allow_pickle=False) as events:
+            ev_loc = events["ev_loc"]
+            evs_norm_all = events["evs_norm"]
+            if "valid_mask" in events:
+                valid_mask = events["valid_mask"]
+            elif getattr(self, "require_valid_mask", False):
+                raise ValueError(f"{path}: missing required valid_mask")
+            else:
+                valid_mask = np.ones(ev_loc.shape[0], dtype=np.uint8)
+        if valid_mask.shape != (ev_loc.shape[0],):
+            raise ValueError(f"{path}: valid_mask and event lengths differ")
+        evs_norm = evs_norm_all[:, :4]
         seg_label = evs_norm_all[:, 4]
         idx_label = evs_norm_all[:, 5]
-        valid_mask = (
-            events["valid_mask"]
-            if "valid_mask" in events.files
-            else np.ones((ev_loc.shape[0],), dtype=np.uint8)
-        )
 
         if self.mode == "train":
             num_events = ev_loc.shape[0]

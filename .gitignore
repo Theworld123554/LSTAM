@@ -13,3 +13,11 @@ results/
 
 .DS_Store
 Thumbs.db
+
+# Local FRED data, build products, run artifacts and weights are not source.
+/FRED/
+/data/FRED/
+/mlruns/
+/tools/fred_ecf/libecf_decode.so
+*.pt
+*.pth
