@@ -1,3 +1,4 @@
+import os
 import torch
 import numpy as np
 import torch.nn as nn
@@ -31,7 +32,10 @@ def checkpoint_sparse_module(module, x):
         # Rebuild the sparse tensor with detached features for checkpointing
         return module(x.replace_feature(features)).features
 
-    new_features = checkpoint(forward, x.features)
+    if os.environ.get("LSTAM_NONREENTRANT_CHECKPOINT") == "1":
+        new_features = checkpoint(forward, x.features, use_reentrant=False)
+    else:
+        new_features = checkpoint(forward, x.features)
     return x.replace_feature(new_features)
 
 

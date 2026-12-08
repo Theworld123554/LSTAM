@@ -1,0 +1,60 @@
+STRUCTURE:
+  model_name: LSTAM
+  width: 8
+  use_coords: true
+  input_channel: 4
+
+  MLSP_ENCODER_ENABLE: true
+  MLSP_ENCODER_STAGES: [2, 3, 4]
+  MLSP_ENCODER_TEMPORAL_ENABLE: true
+  MLSP_ENCODER_AXIAL_ENABLE: true
+
+  MLSP_DECODER_ENABLE: true
+  MLSP_DECODER_STAGES: [2, 3, 4]
+  MLSP_DECODER_TEMPORAL_ENABLE: true
+  MLSP_DECODER_AXIAL_ENABLE: true
+
+  STSAA_ENABLE: true
+  STSAA_LONG_ENABLE: true
+  STSAA_SHORT_ENABLE: true
+  STSAA_STAGES: [3, 4]
+  STSAA_MAMBA_CHECKPOINT: true
+  STSAA_MAMBA_SHARE_BIDIR: false
+
+DATA:
+  root: FRED/LSTAM_frame_aligned_v1
+  whole_t: 8000
+  res: [346, 260]
+  num_classes: 2
+
+TRAIN:
+  seed: 37
+  epochs: 50
+  batch_size: 1
+  optim: AdamW
+  lr: 0.0001
+  max_events_num: 700000
+  model_save_root: log/LSTAM_FRED
+
+  # MS-SSTC
+  k: 3
+  t: 5
+  gamma: 2.0
+  ms_sstc_dir_alpha: 0.60
+  ms_sstc_dir_beta: 2.0
+  ms_sstc_tv2_lambda: 0.01
+  ms_sstc_dir_warmup: 5
+  ms_sstc_tv2_warmup: 5
+  # ms_sstc_t_list: [3, 5, 7]
+  # ms_sstc_k_list: [3]
+
+TEST:
+  # Validation during training always uses val; standalone evaluation uses test.
+  test_split: test
+  model_path: log/LSTAM_FRED/best_iou_seed37.pt
+  eval: true
+  roc: true
+  eval_tau: 0.9
+  pd_detT: 50
+  correct_thresh: 0.0001
+  inference_stsaa_mamba_execution: compact
