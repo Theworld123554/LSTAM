@@ -18,6 +18,6 @@ Thumbs.db
 /FRED/
 /data/FRED/
 /mlruns/
-/tools/fred_ecf/libecf_decode.so
+/lib/ecf/libecf_decode.so
 *.pt
 *.pth

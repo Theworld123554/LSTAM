@@ -1,3 +1,5 @@
+// C ABI for the Prophesee ECF codec bundled alongside this file (Apache-2.0; see LICENSE).
+// Upstream: https://github.com/prophesee-ai/hdf5_ecf/tree/8735ce7161a637cacc5f0affef48129a13ca5a3f
 #include <cstddef>
 #include <cstdint>
 #include <cstring>

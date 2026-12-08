@@ -982,7 +982,7 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument(
         "--ecf-library",
         type=Path,
-        default=Path(__file__).resolve().parent / "fred_ecf" / "libecf_decode.so",
+        default=Path(__file__).resolve().parents[1] / "lib" / "ecf" / "libecf_decode.so",
     )
     ap.add_argument("--clip-s", type=float, default=4.0)
     ap.add_argument("--stride-s", type=float, default=4.0)
@@ -1027,7 +1027,10 @@ def main() -> int:
     if args.sequence is not None and args.source_split is None:
         raise ValueError("--sequence requires --source-split")
     if not args.ecf_library.is_file():
-        raise FileNotFoundError(args.ecf_library)
+        raise FileNotFoundError(
+            f"ECF reader not found: {args.ecf_library}. "
+            "Build lib/ecf as shown in the README or pass --ecf-library."
+        )
 
     if args.data_root == args.out_root or args.data_root in args.out_root.parents or args.out_root in args.data_root.parents:
         raise ValueError("--data-root and --out-root must be separate, non-nested directories")
