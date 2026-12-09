@@ -341,6 +341,19 @@ python tools/vis_pred_gt_fullseq_mp4.py \
 
 If `ffmpeg` is not on your `PATH`, pass it explicitly with `--ffmpeg /path/to/ffmpeg`.
 
+## License
+
+The original LSTAM code is available for **non-commercial research only** under
+the [LSTAM Non-Commercial Research License](LICENSE). Commercial use requires
+a separate written license; please contact the corresponding author. This
+license does not cover datasets, pretrained weights, or paper figures.
+
+Third-party code retains its original terms: [HAIS](lib/hais_ops/LICENSE.HAIS),
+[PointGroup](lib/hais_ops/LICENSE.PointGroup), and [Prophesee's ECF codec](lib/ecf/LICENSE).
+For portions adapted from [EV-UAV / EV-SpSegNet](https://github.com/ChenYichen9527/EV-UAV),
+see the upstream README's license section regarding permission for modification
+and commercial use.
+
 ## Acknowledgement
 
 This codebase builds on the following open-source projects:

@@ -1,0 +1,25 @@
+LSTAM Non-Commercial Research License
+
+Copyright (c) 2026 the LSTAM authors and contributors.
+
+Scope. This license applies only to original source code in this repository
+for which the LSTAM authors or contributors hold the copyright ("the Code").
+Third-party code, including portions adapted from other projects, remains
+subject to its own terms. This license does not cover datasets, pretrained
+model weights, the paper, or its figures.
+
+Non-commercial research. You may use, copy, and modify the Code without
+charge solely for non-commercial research, including reproducing and
+evaluating the published results. You may share the Code or your modifications
+for the same purpose, provided that you include this license and retain the
+existing copyright and attribution notices.
+
+Commercial use. Use for commercial advantage, including incorporation into
+a commercial product or service, requires a separate written license from the
+applicable copyright holders before such use. For inquiries about the
+original LSTAM code, contact the corresponding author of the LSTAM paper.
+
+The Code is provided "as is", without warranty of any kind. To the extent
+permitted by law, the copyright holders and contributors are not liable for
+any damages arising out of its use. All rights not expressly granted are
+reserved.
